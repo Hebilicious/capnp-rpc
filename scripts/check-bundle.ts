@@ -1,0 +1,146 @@
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { build } from "esbuild";
+
+const root = path.resolve(import.meta.dirname, "..");
+const rawManifest: unknown = JSON.parse(readFileSync(path.join(root, "package.json"), "utf-8"));
+const pkgName = typeof rawManifest === "object"
+  && rawManifest !== null
+  && "name" in rawManifest
+  && typeof rawManifest.name === "string"
+  ? rawManifest.name
+  : "capnp-rpc";
+
+for (const entry of ["dist/index.js", "dist/framing.js", "dist/rpc.js"]) {
+  const result = await build({
+    entryPoints: [path.join(root, entry)],
+    bundle: true,
+    format: "esm",
+    platform: "browser",
+    write: false,
+    metafile: true,
+  });
+  for (const input of Object.keys(result.metafile.inputs)) {
+    if (input.startsWith("node:") || input.includes("/ws/")) {
+      throw new Error(`Browser entry ${entry} unexpectedly bundled ${input}`);
+    }
+  }
+}
+
+const workDir = mkdtempSync(path.join(tmpdir(), "capnp-rpc-pack-"));
+try {
+  const packOut = execFileSync("pnpm", ["pack", "--pack-destination", workDir], {
+    cwd: root,
+    encoding: "utf-8",
+  }).trim();
+  const tarball = packOut.split("\n").map((line) => line.trim()).filter((line) => line.endsWith(".tgz")).at(-1);
+  if (tarball === undefined) {
+    throw new Error(`pnpm pack did not report a tarball path:\n${packOut}`);
+  }
+
+  const consumerDir = path.join(workDir, "consumer");
+  mkdirSync(consumerDir, { recursive: true });
+  writeFileSync(
+    path.join(consumerDir, "package.json"),
+    JSON.stringify(
+      {
+        name: "capnp-rpc-consumer-smoke",
+        private: true,
+        type: "module",
+        dependencies: {
+          [pkgName]: `file:${tarball}`,
+          "capnp-es": "^0.0.17",
+        },
+      },
+      null,
+      2,
+    ),
+  );
+
+  execFileSync("pnpm", ["install", "--no-frozen-lockfile", "--ignore-workspace"], {
+    cwd: consumerDir,
+    stdio: "inherit",
+  });
+
+  writeFileSync(
+    path.join(consumerDir, "smoke.ts"),
+    [
+      'import assert from "node:assert/strict";',
+      'import { PassThrough } from "node:stream";',
+      'import { Message, ObjectSize, utils } from "capnp-es";',
+      'import { RpcConnection, encodeCapnpFrame, initStructAtPtr, memoryCapnpTransportPair, packCapnpFrame, readRootStruct, unpackCapnpFrame } from "capnp-rpc";',
+      'import { StreamFrameDecoder } from "capnp-rpc/framing";',
+      'import type { RpcCapability } from "capnp-rpc/rpc";',
+      'import { streamCapnpTransport } from "capnp-rpc/node";',
+      "",
+      "const [a, b] = memoryCapnpTransportPair();",
+      "const cap: RpcCapability = {",
+      "  call: (_iface, _method, params) => {",
+      "    const text = utils.getText(0, readRootStruct(params));",
+      "    return {",
+      "      build: (root) => {",
+      "        const s = initStructAtPtr(root, new ObjectSize(0, 1));",
+      '        utils.setText(0, `ok:${text}`, s);',
+      "      },",
+      "    };",
+      "  },",
+      "};",
+      "const server = new RpcConnection(b, { bootstrap: cap });",
+      "const client = new RpcConnection(a);",
+      "const boot = client.bootstrap();",
+      "const call = boot.call(0x1n, 0, (root) => {",
+      "  const s = initStructAtPtr(root, new ObjectSize(0, 1));",
+      '  utils.setText(0, "tarball", s);',
+      "});",
+      "const res = await call.promise;",
+      'assert.equal(utils.getText(0, readRootStruct(res.content)), "ok:tarball");',
+      "res.release();",
+      "boot.release();",
+      "client.close();",
+      "server.close();",
+      "",
+      "const decoder = new StreamFrameDecoder();",
+      "const pt = new PassThrough();",
+      "const tr = streamCapnpTransport(pt);",
+      "tr.close();",
+      "const m = new Message();",
+      "const frame = encodeCapnpFrame(m);",
+      "assert.deepEqual(unpackCapnpFrame(packCapnpFrame(frame)), frame);",
+      "assert.equal(decoder.push(frame).length, 1);",
+      'console.log("tarball smoke ok");',
+    ].join("\n"),
+  );
+
+  writeFileSync(
+    path.join(consumerDir, "tsconfig.json"),
+    JSON.stringify(
+      {
+        compilerOptions: {
+          target: "esnext",
+          module: "nodenext",
+          moduleResolution: "nodenext",
+          strict: true,
+          noEmit: true,
+          skipLibCheck: false,
+          typeRoots: [path.join(root, "node_modules/@types")],
+          types: ["node"],
+        },
+        include: ["smoke.ts"],
+      },
+      null,
+      2,
+    ),
+  );
+
+  execFileSync(path.join(root, "node_modules/.bin/tsc"), ["-p", path.join(consumerDir, "tsconfig.json")], {
+    stdio: "inherit",
+  });
+  execFileSync("node", [path.join(consumerDir, "smoke.ts")], {
+    cwd: consumerDir,
+    stdio: "inherit",
+  });
+} finally {
+  rmSync(workDir, { recursive: true, force: true });
+}

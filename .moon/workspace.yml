@@ -1,8 +1,10 @@
 $schema: "https://moonrepo.dev/schemas/workspace.json"
 
+defaultProject: "capnp-rpc"
+
 projects:
   capnp-rpc: "."
 
 vcs:
-  manager: "git"
+  client: "git"
   defaultBranch: "main"

@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify:
+    name: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Install Cap'n Proto CLI for wire interop tests
+        run: |
+          sudo apt-get update
+          if ! apt-cache show capnproto > /dev/null 2>&1; then
+            codename=$(. /etc/os-release && printf '%s' "$VERSION_CODENAME")
+            printf 'deb http://archive.ubuntu.com/ubuntu %s main universe\n' "$codename" | sudo tee /etc/apt/sources.list.d/ubuntu-universe-fallback.list > /dev/null
+            sudo apt-get update
+          fi
+          sudo apt-get install -y --no-install-recommends capnproto
+
+      - name: Read moon version from .prototools
+        id: moon-version
+        run: echo "version=$(sed -n 's/^moon = "\([^"]*\)"/\1/p' .prototools)" >> "$GITHUB_OUTPUT"
+
+      - uses: moonrepo/setup-toolchain@261c62cb5b0f580c7be7c8cd0f023a2e96756095 # v0.6.4
+        env:
+          PROTO_GITHUB_TOKEN: ${{ github.token }}
+        with:
+          auto-install: false
+          cache: true
+          cache-version: ci-v1
+          moon-version: ${{ steps.moon-version.outputs.version }}
+
+      - name: Install pinned proto tools
+        env:
+          PROTO_GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          for tool in moon node pnpm kazix pkl; do
+            proto install --yes --quiet "$tool"
+            bin_path="$(proto bin --reporter text "$tool" 2>/dev/null || true)"
+            if [ -z "$bin_path" ] || [ ! -x "$bin_path" ]; then
+              proto install --yes --quiet --force "$tool"
+            fi
+          done
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify workspace
+        run: moon run verify
