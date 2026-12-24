@@ -1,13 +1,28 @@
+<p align="center">
+  <a href="https://capnp-rpc.hebilicious.workers.dev">
+    <img src="site/art/banner.svg" alt="capnp-rpc: Pure TypeScript Level 1 Cap'n Proto RPC runtime with 1-RTT promise pipelining." width="100%">
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://capnp-rpc.hebilicious.workers.dev"><img alt="Documentation" src="https://img.shields.io/badge/docs-capnp--rpc-0ea5e9?labelColor=080b12"></a>
+  <a href="https://github.com/Hebilicious/capnp-rpc/actions/workflows/ci.yml"><img alt="CI status" src="https://img.shields.io/github/actions/workflow/status/Hebilicious/capnp-rpc/ci.yml?branch=main&label=CI&labelColor=080b12"></a>
+  <a href="https://www.npmjs.com/package/capnp-rpc"><img alt="npm version" src="https://img.shields.io/npm/v/capnp-rpc?color=0ea5e9&labelColor=080b12"></a>
+  <a href="https://capnp-rpc.hebilicious.workers.dev/docs/#package-entries"><img alt="Browser and Node ESM" src="https://img.shields.io/badge/runtime-Browser%20%2B%20Node%20ESM-0ea5e9?labelColor=080b12"></a>
+  <a href="https://capnp-rpc.hebilicious.workers.dev/docs/#reference-interop"><img alt="Tested against C++ capnp" src="https://img.shields.io/badge/interop-C%2B%2B%20capnp-0ea5e9?labelColor=080b12"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/Hebilicious/capnp-rpc?color=0ea5e9&labelColor=080b12"></a>
+</p>
+
 # capnp-rpc
 
-Pure TypeScript Level 1 two-party Cap'n Proto RPC runtime and stream/WebSocket framing built on [`capnp-es`](https://github.com/unjs/capnp-es).
+Pure TypeScript Level 1 two-party Cap'n Proto RPC runtime and stream/WebSocket framing built on [`capnp-es`](https://github.com/unjs/capnp-es). Read the [documentation and interactive demo](https://capnp-rpc.hebilicious.workers.dev) to get started.
 
 ## Entries
 
 - **`capnp-rpc`** (`.`): re-exports framing and RPC. Pure ESM, `"sideEffects": false`, zero Node.js built-ins — runs in browsers, Cloudflare Workers, Deno, Bun, and Node.js.
 - **`capnp-rpc/framing`**: unpacked and packed Cap'n Proto stream framing (`StreamFrameDecoder`, `PackedStreamFrameDecoder`, `packCapnpFrame`, `unpackCapnpFrame`, `inspectCapnpFrameLength`, `decodeCapnpMessage`), browser/WHATWG `WebSocket` transport (`webSocketCapnpTransport`), and in-memory transport pairs (`memoryCapnpTransportPair`).
 - **`capnp-rpc/rpc`**: Level 1 two-party `rpc.capnp` connection (`RpcConnection`) with 1-RTT multi-hop promise pipelining, capability tables, cancellation, and `Disembargo` loopback support.
-- **`capnp-rpc/node`**: Node.js `Duplex` stream adapter (`streamCapnpTransport`, supporting unpacked, packed, and custom `StreamFraming` codecs) and optional `ws` WebSocket adapter (`nodeWebSocketCapnpTransport`).
+- **`capnp-rpc/node`**: Node.js `Duplex` stream adapter (`streamCapnpTransport`, supporting unpacked, packed, and custom `StreamFraming` codecs) and structural `ws` WebSocket adapter (`nodeWebSocketCapnpTransport`).
 
 ## Install
 
@@ -107,13 +122,13 @@ All frame decoders and `RpcConnection` enforce `CapnpLimits`:
 
 - `maxMessageBytes` (default `8_388_608` bytes): checked before allocating frame buffers in `StreamFrameDecoder`, `PackedStreamFrameDecoder`, `decodeCapnpMessage`, and WebSocket transports.
 - `traversalLimitWords` (default `8_388_608` words): applied to every decoded `capnp-es` `Message`.
-- `nestingLimit` (default `64`): applied as pointer depth limit when reading incoming RPC messages.
+- `nestingLimit` (default `64`): applied as pointer `depthLimit` when reading incoming RPC messages.
 - `MAX_SEGMENTS` (`512`): caps segment table count.
 
 ## Verification
 
-Run build, strict typecheck, type-aware `oxlint`, unit/Node/WebSocket/C++ `capnp` interop tests, browser bundle purity, tarball install smoke test, and Kazix check:
+Run build, strict typecheck, type-aware `oxlint`, unit/Node/WebSocket/C++ `capnp` interop tests, browser bundle purity, tarball install smoke test, Kazix check, and site build/tests:
 
 ```sh
-moon run verify
+moon run verify site:typecheck site:test site:build
 ```

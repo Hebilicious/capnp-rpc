@@ -4,6 +4,7 @@ defaultProject: "capnp-rpc"
 
 projects:
   capnp-rpc: "."
+  site: "site"
 
 vcs:
   client: "git"
