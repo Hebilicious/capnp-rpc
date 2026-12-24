@@ -61,4 +61,4 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Verify workspace
-        run: moon run verify
+        run: moon run verify site:typecheck site:test site:build
