@@ -1,0 +1,8 @@
+$schema: "https://moonrepo.dev/schemas/workspace.json"
+
+projects:
+  capnp-rpc: "."
+
+vcs:
+  manager: "git"
+  defaultBranch: "main"

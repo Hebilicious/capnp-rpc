@@ -1,0 +1,66 @@
+amends "package://pkg.pkl-lang.org/github.com/Hebilicious/kazix/kazix@0.6.7#/Kazix.pkl"
+
+base = "origin/main"
+
+packages {
+  ["capnp-rpc"] {
+    displayName = "capnp-rpc"
+    paths {
+      "package.json"
+      "src/**"
+      "tsdown.config.ts"
+    }
+    tag = "v{version}"
+    changelog = "CHANGELOG.md"
+    version {
+      bump = "release"
+      files {
+        new JsonVersionFile {
+          path = "package.json"
+          key = "version"
+        }
+      }
+    }
+  }
+
+  ["tooling"] = module.toolingPackage(new Listing {
+    ".agents/**"
+    ".claude/**"
+    ".github/**"
+    ".moon/**"
+    "scripts/**"
+    "testdata/**"
+    "test/**"
+    "site/**"
+    "*.md"
+    "*.pkl"
+    "*.yml"
+    "*.json"
+    ".editorconfig"
+    ".gitattributes"
+    ".gitignore"
+    ".oxlintrc.json"
+    ".prototools"
+    "LICENSE"
+    "pnpm-lock.yaml"
+    "pnpm-workspace.yaml"
+  })
+}
+
+release {
+  `package` = "capnp-rpc"
+  mode = "deterministic"
+  source = "notes-or-commits"
+  tag = "v{version}"
+  preMajor {
+    majorAsMinor = true
+  }
+  templates {
+    prTitle = "chore(release): release main"
+  }
+}
+
+app {
+  enabled = true
+  webhookReleasePr = true
+}
