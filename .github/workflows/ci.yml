@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
@@ -48,7 +49,7 @@ jobs:
         env:
           PROTO_GITHUB_TOKEN: ${{ github.token }}
         run: |
-          for tool in moon node pnpm kazix pkl nu; do
+          for tool in moon node pnpm kazix pkl; do
             proto install --yes --quiet "$tool"
             bin_path="$(proto bin --reporter text "$tool" 2>/dev/null || true)"
             if [ -z "$bin_path" ] || [ ! -x "$bin_path" ]; then

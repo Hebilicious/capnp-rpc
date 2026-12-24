@@ -56,10 +56,8 @@ test("framing matches reference C++ capnp encode/decode (unpacked and --packed) 
   const cppUnpacked = new Uint8Array(unpackedBuf.buffer, unpackedBuf.byteOffset, unpackedBuf.byteLength);
   const cppPacked = new Uint8Array(packedBuf.buffer, packedBuf.byteOffset, packedBuf.byteLength);
 
-  // 1. Unpack C++ --packed output and confirm byte-for-byte equality with C++ unpacked output.
   assert.deepEqual(unpackCapnpFrame(cppPacked), cppUnpacked);
 
-  // 2. Pack C++ unpacked output with capnp-rpc and confirm C++ capnp decode --packed decodes identically.
   const tsPacked = packCapnpFrame(cppUnpacked);
   assert.deepEqual(unpackCapnpFrame(tsPacked), cppUnpacked);
 
@@ -73,7 +71,6 @@ test("framing matches reference C++ capnp encode/decode (unpacked and --packed) 
   });
   assert.equal(decodedTextFromTsPacked, decodedTextFromCpp);
 
-  // 3. Round-trip through capnp-es Message + StreamFrameDecoder + PackedStreamFrameDecoder.
   const msg = decodeCapnpMessage(cppUnpacked);
   const reencoded = encodeCapnpFrame(msg);
   const decodedAfterMsg = execFileSync("capnp", ["decode", schemaPath, "InteropMessage"], {

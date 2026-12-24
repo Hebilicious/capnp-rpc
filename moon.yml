@@ -82,5 +82,7 @@ tasks:
       - "test"
       - "test-pack"
       - "check-kazix"
-    command: "nu"
-    args: ["-c", "print 'all capnp-rpc checks passed'"]
+    command: "true"
+    toolchains: ["system"]
+    options:
+      cache: false

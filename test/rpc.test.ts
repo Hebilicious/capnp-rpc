@@ -338,10 +338,16 @@ test("RpcConnection handles early Finish without leaking exported result caps or
     },
   };
 
+  let handlerStartedResolve: (() => void) | undefined;
+  const handlerStarted = new Promise<void>((resolve) => {
+    handlerStartedResolve = resolve;
+  });
+
   const factoryCap: RpcCapability = {
     call: async (_iface, _method, _params, ctx) => {
       await new Promise<void>((resolve) => {
         releaseHandler = resolve;
+        handlerStartedResolve?.();
         ctx.signal.addEventListener("abort", () => {}, { once: true });
       });
       return {
@@ -367,9 +373,8 @@ test("RpcConnection handles early Finish without leaking exported result caps or
       initStructAtPtr(root, new ObjectSize(0, 0));
     });
 
-    // Send early Finish (releaseResultCaps: true) before factoryCall completes.
+    await handlerStarted;
     factoryCall.cancel();
-    await new Promise((resolve) => setTimeout(resolve, 10));
     releaseHandler?.();
 
     const childRes = await childCall.promise;
@@ -386,7 +391,7 @@ test("RpcConnection handles early Finish without leaking exported result caps or
   }
 });
 
-test("RpcConnection echoes Disembargo senderLoopback as receiverLoopback and propagates Abort", async () => {
+test("RpcConnection echoes valid Disembargo senderLoopback and propagates Abort reason", async () => {
   const [peerTransport, serverTransport] = memoryCapnpTransportPair();
   let serverCloseErr: Error | undefined;
   const serverClosed = new Promise<void>((resolve) => {
@@ -401,33 +406,248 @@ test("RpcConnection echoes Disembargo senderLoopback as receiverLoopback and pro
     });
   });
 
+  let bootExportId = 0;
+  let bootReadyResolve: (() => void) | undefined;
+  const bootReady = new Promise<void>((resolve) => {
+    bootReadyResolve = resolve;
+  });
   const loopback = new Promise<number>((resolve) => {
     peerTransport.onFrame((frame) => {
       const msg = decodeCapnpMessage(frame).getRoot(RpcMessage);
+      if (msg.which() === Message_Which.RETURN && msg.return.answerId === 1) {
+        bootExportId = msg.return.results.capTable.at(0).senderHosted;
+        bootReadyResolve?.();
+      }
       if (msg.which() === Message_Which.DISEMBARGO && msg.disembargo.context.which() === Disembargo_Context_Which.RECEIVER_LOOPBACK) {
         resolve(msg.disembargo.context.receiverLoopback);
       }
     });
   });
 
+  const bootMsg = new Message();
+  bootMsg.initRoot(RpcMessage)._initBootstrap().questionId = 1;
+  peerTransport.send(encodeCapnpFrame(bootMsg));
+  await bootReady;
+
   const embMsg = new Message();
   const emb = embMsg.initRoot(RpcMessage)._initDisembargo();
   emb._initContext().senderLoopback = 42;
-  emb._initTarget().importedCap = 1;
+  emb._initTarget().importedCap = bootExportId;
   peerTransport.send(encodeCapnpFrame(embMsg));
 
   const echoed = await loopback;
   assert.equal(echoed, 42);
 
-  const abortMsg = new Message();
-  const ab = abortMsg.initRoot(RpcMessage)._initAbort();
-  ab.type = Exception_Type.OVERLOADED;
-  ab.reason = "shutting down";
-  peerTransport.send(encodeCapnpFrame(abortMsg));
+  const peerConn = new RpcConnection(peerTransport);
+  peerConn.abort("shutting down", Exception_Type.OVERLOADED);
 
   await serverClosed;
   assert.ok(serverCloseErr instanceof RpcExceptionError);
   assert.equal(serverCloseErr.rpcType, Exception_Type.OVERLOADED);
   assert.equal(serverCloseErr.message, "shutting down");
+});
+
+test("RpcConnection aborts on Disembargo targeting unknown export", async () => {
+  const [peerTransport, serverTransport] = memoryCapnpTransportPair();
+  const abortReceived = new Promise<string>((resolve) => {
+    peerTransport.onFrame((frame) => {
+      const msg = decodeCapnpMessage(frame).getRoot(RpcMessage);
+      if (msg.which() === Message_Which.ABORT) resolve(msg.abort.reason);
+    });
+  });
+  const server = new RpcConnection(serverTransport);
+  const embMsg = new Message();
+  const emb = embMsg.initRoot(RpcMessage)._initDisembargo();
+  emb._initContext().senderLoopback = 7;
+  emb._initTarget().importedCap = 999;
+  peerTransport.send(encodeCapnpFrame(embMsg));
+
+  assert.match(await abortReceived, /Unknown Disembargo target export 999/u);
   peerTransport.close();
+  server.close();
+});
+
+test("RpcConnection does not double-release caps after cancel + late Return.results", async () => {
+  const [clientTransport, peerTransport] = memoryCapnpTransportPair();
+  const releases: number[] = [];
+  let sawFinish = false;
+  let finishResolve: (() => void) | undefined;
+  const finishSeen = new Promise<void>((resolve) => { finishResolve = resolve; });
+
+  peerTransport.onFrame((frame) => {
+    const msg = decodeCapnpMessage(frame).getRoot(RpcMessage);
+    if (msg.which() === Message_Which.BOOTSTRAP) {
+      const ret = new Message();
+      const r = ret.initRoot(RpcMessage)._initReturn();
+      r.answerId = msg.bootstrap.questionId;
+      const res = r._initResults();
+      res._initCapTable(1).at(0).senderHosted = 1;
+      utils.setInterfacePointer(0, res.content);
+      peerTransport.send(encodeCapnpFrame(ret));
+    } else if (msg.which() === Message_Which.FINISH && msg.finish.questionId === 2) {
+      sawFinish = true;
+      finishResolve?.();
+    } else if (msg.which() === Message_Which.RELEASE) {
+      releases.push(msg.release.id);
+    }
+  });
+
+  const client = new RpcConnection(clientTransport);
+  try {
+    const boot = client.bootstrap();
+    const call = boot.call(0x1n, 0, (root) => { initStructAtPtr(root, new ObjectSize(0, 0)); });
+    call.cancel();
+    await finishSeen;
+    assert.equal(sawFinish, true);
+
+    const lateRet = new Message();
+    const r = lateRet.initRoot(RpcMessage)._initReturn();
+    r.answerId = call.questionId;
+    const res = r._initResults();
+    res._initCapTable(1).at(0).senderHosted = 77;
+    utils.setInterfacePointer(0, res.content);
+    peerTransport.send(encodeCapnpFrame(lateRet));
+
+    await assert.rejects(call.promise, /Call canceled/u);
+    assert.deepEqual(releases, []);
+    boot.release();
+  } finally {
+    client.close();
+    peerTransport.close();
+  }
+});
+
+test("RpcConnection serializes promised bootstrap refs as receiverAnswer parameters", async () => {
+  const IFACE = 0x7777n;
+  let receivedCapWorks = false;
+  const serverCap: RpcCapability = {
+    call: async (_iface, methodId, _params, ctx) => {
+      if (methodId === 1) {
+        return {
+          build: (root) => {
+            const s = initStructAtPtr(root, new ObjectSize(0, 1));
+            utils.setText(0, "pong", s);
+          },
+        };
+      }
+      const passed = ctx.getCap(0);
+      assert.ok(passed !== null, "expected promised boot cap parameter");
+      const pong = await passed.call(IFACE, 1, (root) => { initStructAtPtr(root, new ObjectSize(0, 0)); }).promise;
+      receivedCapWorks = utils.getText(0, readRootStruct(pong.content)) === "pong";
+      pong.release();
+      passed.release();
+      return { build: (root) => { initStructAtPtr(root, new ObjectSize(0, 0)); } };
+    },
+  };
+
+  const [clientTransport, serverTransport] = memoryCapnpTransportPair();
+  const server = new RpcConnection(serverTransport, { bootstrap: serverCap });
+  const client = new RpcConnection(clientTransport);
+  try {
+    const boot = client.bootstrap();
+    const call = boot.call(IFACE, 0, (root, addCap) => {
+      const s = initStructAtPtr(root, new ObjectSize(0, 1));
+      writeInterfaceField(s, 0, addCap(boot));
+    });
+    const res = await call.promise;
+    assert.equal(receivedCapWorks, true);
+    res.release();
+    boot.release();
+  } finally {
+    client.close();
+    server.close();
+  }
+});
+
+test("RpcConnection releases capabilities delivered by late Resolve for an already-released promise", async () => {
+  const [clientTransport, peerTransport] = memoryCapnpTransportPair();
+  const releases: { readonly id: number; readonly count: number }[] = [];
+  let releaseDoneResolve: (() => void) | undefined;
+  const releaseDone = new Promise<void>((resolve) => { releaseDoneResolve = resolve; });
+
+  peerTransport.onFrame((frame) => {
+    const msg = decodeCapnpMessage(frame).getRoot(RpcMessage);
+    if (msg.which() === Message_Which.BOOTSTRAP) {
+      const ret = new Message();
+      const r = ret.initRoot(RpcMessage)._initReturn();
+      r.answerId = msg.bootstrap.questionId;
+      const res = r._initResults();
+      res._initCapTable(1).at(0).senderPromise = 50;
+      utils.setInterfacePointer(0, res.content);
+      peerTransport.send(encodeCapnpFrame(ret));
+    } else if (msg.which() === Message_Which.RELEASE) {
+      releases.push({ id: msg.release.id, count: msg.release.referenceCount });
+      if (msg.release.id === 50) {
+        const lateResolve = new Message();
+        const res = lateResolve.initRoot(RpcMessage)._initResolve();
+        res.promiseId = 50;
+        res._initCap().senderHosted = 51;
+        peerTransport.send(encodeCapnpFrame(lateResolve));
+      } else if (msg.release.id === 51) {
+        releaseDoneResolve?.();
+      }
+    }
+  });
+
+  const client = new RpcConnection(clientTransport);
+  try {
+    const boot = client.bootstrap();
+    await new Promise<void>((resolve) => queueMicrotask(() => queueMicrotask(resolve)));
+    boot.release();
+    await releaseDone;
+    assert.deepEqual(releases, [{ id: 50, count: 1 }, { id: 51, count: 1 }]);
+  } finally {
+    client.close();
+    peerTransport.close();
+  }
+});
+
+test("RpcConnection rejects pending call cleanly on Return depth limit error and avoids unhandled rejection with AbortSignal", async () => {
+  const [clientTransport, serverTransport] = memoryCapnpTransportPair();
+  const server = new RpcConnection(serverTransport, {
+    bootstrap: {
+      call: () => { throw new RpcExceptionError("server-fail", Exception_Type.FAILED); },
+    },
+  });
+  const client = new RpcConnection(clientTransport);
+  let unhandled: unknown;
+  const onUnhandled = (reason: unknown) => { unhandled = reason; };
+  process.on("unhandledRejection", onUnhandled);
+  try {
+    const ac = new AbortController();
+    const boot = client.bootstrap();
+    const call = boot.call(0x1n, 0, (root) => { initStructAtPtr(root, new ObjectSize(0, 0)); }, { signal: ac.signal });
+    await assert.rejects(call.promise, /server-fail/u);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(unhandled, undefined);
+    boot.release();
+  } finally {
+    process.off("unhandledRejection", onUnhandled);
+    client.close();
+    server.close();
+  }
+
+  const [c2, p2] = memoryCapnpTransportPair();
+  p2.onFrame((frame) => {
+    const msg = decodeCapnpMessage(frame).getRoot(RpcMessage);
+    if (msg.which() === Message_Which.BOOTSTRAP) {
+      const ret = new Message();
+      const r = ret.initRoot(RpcMessage)._initReturn();
+      r.answerId = msg.bootstrap.questionId;
+      const res = r._initResults();
+      res._initCapTable(1).at(0).senderHosted = 1;
+      utils.setInterfacePointer(0, res.content);
+      p2.send(encodeCapnpFrame(ret));
+    }
+  });
+  const tightClient = new RpcConnection(c2, { limits: { nestingLimit: 2 } });
+  try {
+    const boot = tightClient.bootstrap();
+    const call = boot.call(0x1n, 0, (root) => { initStructAtPtr(root, new ObjectSize(0, 0)); });
+    await assert.rejects(call.promise, /depth|exceeded|closed/iu);
+    boot.release();
+  } finally {
+    tightClient.close();
+    p2.close();
+  }
 });

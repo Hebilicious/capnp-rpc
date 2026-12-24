@@ -150,3 +150,37 @@ test("memoryCapnpTransportPair closes both sides on oversized frames", async () 
   assert.ok(errA instanceof CapnpFramingError && errA.code === "message-too-big");
   assert.ok(errB instanceof CapnpFramingError && errB.code === "message-too-big");
 });
+
+test("unpackCapnpFrame rejects trailing packed frames immediately without expanding the whole bomb", () => {
+  const unit = new Uint8Array([0x10, 0xff, 0x00, 0xfe]);
+  const bomb = new Uint8Array(unit.byteLength * 256);
+  for (let i = 0; i < 256; i++) bomb.set(unit, i * unit.byteLength);
+  assert.throws(() => unpackCapnpFrame(bomb, 2048), (err: unknown) => (
+    err instanceof CapnpFramingError && err.code === "malformed-frame"
+  ));
+});
+
+test("webSocketCapnpTransport falls back cleanly when browser WebSocket rejects reserved close codes", () => {
+  const listeners = new Map<string, ((event: unknown) => void)[]>();
+  const closedCodes: (number | undefined)[] = [];
+  const strictSocket: BinaryWebSocketLike = {
+    send: () => {},
+    close: (code) => {
+      if (code !== undefined && code !== 1000 && (code < 3000 || code > 4999)) {
+        throw new DOMException("invalid code", "InvalidAccessError");
+      }
+      closedCodes.push(code);
+    },
+    addEventListener: (type, listener) => {
+      const list = listeners.get(type) ?? [];
+      list.push(listener);
+      listeners.set(type, list);
+    },
+  };
+  let closeErr: Error | undefined;
+  const transport = webSocketCapnpTransport(strictSocket);
+  transport.onClose((err) => { closeErr = err; });
+  for (const fn of listeners.get("message") ?? []) fn({ data: "text-not-allowed" });
+  assert.deepEqual(closedCodes, [1000]);
+  assert.ok(closeErr instanceof CapnpFramingError);
+});

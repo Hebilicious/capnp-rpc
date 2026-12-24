@@ -141,16 +141,25 @@ export function nodeWebSocketCapnpTransport(
       emitClose(new CapnpFramingError("malformed-frame", "Text frames are not allowed on Cap'n Proto WebSocket."));
       return;
     }
-    const bytes = rawData instanceof Buffer
-      ? new Uint8Array(rawData.buffer, rawData.byteOffset, rawData.byteLength)
-      : Array.isArray(rawData)
-        ? new Uint8Array(Buffer.concat(rawData))
-        : new Uint8Array(rawData);
-    if (bytes.byteLength > resolved.maxMessageBytes) {
+    let byteLength: number;
+    if (rawData instanceof Buffer) {
+      byteLength = rawData.byteLength;
+    } else if (Array.isArray(rawData)) {
+      byteLength = 0;
+      for (const part of rawData) byteLength += part.byteLength;
+    } else {
+      byteLength = rawData.byteLength;
+    }
+    if (byteLength > resolved.maxMessageBytes) {
       ws.close(closeCodes.messageTooBig, "Message exceeds limit.");
       emitClose(new CapnpFramingError("message-too-big", `Cap'n Proto message exceeds ${resolved.maxMessageBytes} bytes.`));
       return;
     }
+    const bytes = rawData instanceof Buffer
+      ? new Uint8Array(rawData.buffer, rawData.byteOffset, rawData.byteLength)
+      : Array.isArray(rawData)
+        ? new Uint8Array(Buffer.concat(rawData, byteLength))
+        : new Uint8Array(rawData);
     let decodedFrame: Uint8Array;
     try {
       if (packed) {

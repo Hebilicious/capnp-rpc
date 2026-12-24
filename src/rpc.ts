@@ -106,7 +106,6 @@ export interface RpcQuestionHandle {
 
 export interface RpcClientCallOptions {
   readonly signal?: AbortSignal | undefined;
-  readonly stream?: boolean | undefined;
 }
 
 export interface RpcClientRef {
@@ -141,9 +140,11 @@ interface ImportEntry {
 interface QuestionEntry {
   readonly id: number;
   readonly sentParamExportIds: number[];
+  readonly promise: Promise<RpcAnswerResult>;
   readonly resolve: (result: RpcAnswerResult) => void;
   readonly reject: (error: Error) => void;
   finished: boolean;
+  releasedResultCaps: boolean;
   resolvedCapRefs: (RpcClientRef | null)[];
   readonly retainedCapIndices: Set<number>;
   resolvedRoot?: Pointer;
@@ -219,15 +220,13 @@ export class RpcConnection {
     }
     const questionId = this.nextQuestionId++;
     const entry = this.registerQuestion(questionId, []);
-    const promise = this.questionPromises.get(entry.id);
-    this.questionPromises.delete(entry.id);
     const msg = new Message();
     const root = msg.initRoot(RpcMessage);
     const boot = root._initBootstrap();
     boot.questionId = questionId;
     this.sendMessage(msg);
     const ref = this.createPromisedClientRef(entry, []);
-    void promise?.then((res) => res.release(), () => {});
+    void entry.promise.then((res) => res.release(), () => {});
     return ref;
   }
 
@@ -392,14 +391,7 @@ export class RpcConnection {
       const refsToRelease = entry.remoteRefs;
       const resolved = entry.resolvedTo;
       this.imports.delete(importId);
-      if (refsToRelease > 0 && !this.closed) {
-        const msg = new Message();
-        const root = msg.initRoot(RpcMessage);
-        const rel = root._initRelease();
-        rel.id = importId;
-        rel.referenceCount = refsToRelease;
-        this.sendMessage(msg);
-      }
+      this.sendRelease(importId, refsToRelease);
       if (resolved?.kind === "import") {
         this.releaseImportLocal(resolved.importId);
       } else if (resolved?.kind === "ref") {
@@ -829,10 +821,30 @@ export class RpcConnection {
     this.releaseExport(exportId, referenceCount);
   }
 
+  private sendRelease(importId: number, referenceCount: number): void {
+    if (referenceCount <= 0 || this.closed) return;
+    const msg = new Message();
+    const root = msg.initRoot(RpcMessage);
+    const rel = root._initRelease();
+    rel.id = importId;
+    rel.referenceCount = referenceCount;
+    this.sendMessage(msg);
+  }
+
   private handleResolve(msg: RpcMessage): void {
     const resolve = msg.resolve;
     const imp = this.imports.get(resolve.promiseId);
-    if (imp === undefined) return;
+    if (imp === undefined) {
+      if (resolve.which() === Resolve_Which.CAP) {
+        const desc = resolve.cap;
+        if (desc.which() === CapDescriptor_Which.SENDER_HOSTED) {
+          this.sendRelease(desc.senderHosted, 1);
+        } else if (desc.which() === CapDescriptor_Which.SENDER_PROMISE) {
+          this.sendRelease(desc.senderPromise, 1);
+        }
+      }
+      return;
+    }
     const previous = imp.resolvedTo;
     if (previous?.kind === "import") {
       this.releaseImportLocal(previous.importId);
@@ -892,21 +904,38 @@ export class RpcConnection {
   private handleDisembargo(msg: RpcMessage): void {
     const disembargo = msg.disembargo;
     if (disembargo.context.which() !== Disembargo_Context_Which.SENDER_LOOPBACK) return;
+    const target = disembargo.target;
+    const targetWhich = target.which();
+    let ops: number[] = [];
+    if (targetWhich === MessageTarget_Which.IMPORTED_CAP) {
+      if (!this.exports.has(target.importedCap)) {
+        this.abort(`Unknown Disembargo target export ${target.importedCap}.`, Exception_Type.FAILED);
+        return;
+      }
+    } else if (targetWhich === MessageTarget_Which.PROMISED_ANSWER) {
+      const pa = target.promisedAnswer;
+      if (!this.answers.has(pa.questionId)) {
+        this.abort(`Unknown Disembargo target promisedAnswer ${pa.questionId}.`, Exception_Type.FAILED);
+        return;
+      }
+      ops = this.readTransform(pa.transform);
+    } else {
+      this.abort("Unsupported Disembargo target.", Exception_Type.UNIMPLEMENTED);
+      return;
+    }
     const embargoId = disembargo.context.senderLoopback;
     const reply = new Message();
     const root = reply.initRoot(RpcMessage);
     const out = root._initDisembargo();
     const ctx = out._initContext();
     ctx.receiverLoopback = embargoId;
-    const target = disembargo.target;
     const outTarget = out._initTarget();
-    if (target.which() === MessageTarget_Which.IMPORTED_CAP) {
+    if (targetWhich === MessageTarget_Which.IMPORTED_CAP) {
       outTarget.importedCap = target.importedCap;
-    } else if (target.which() === MessageTarget_Which.PROMISED_ANSWER) {
+    } else {
       const pa = target.promisedAnswer;
       const outPa = outTarget._initPromisedAnswer();
       outPa.questionId = pa.questionId;
-      const ops = this.readTransform(pa.transform);
       const outOps = outPa._initTransform(ops.length);
       for (let i = 0; i < ops.length; i++) {
         const field = ops[i];
@@ -921,7 +950,6 @@ export class RpcConnection {
     const questionId = ret.answerId;
     const question = this.questions.get(questionId);
     if (question === undefined) return;
-    this.questions.delete(questionId);
 
     if (ret.releaseParamCaps) {
       for (const expId of question.sentParamExportIds) {
@@ -932,6 +960,7 @@ export class RpcConnection {
     const sendFinishIfNeeded = (releaseResultCaps: boolean) => {
       if (question.finished || ret.noFinishNeeded || this.closed) return;
       question.finished = true;
+      question.releasedResultCaps = releaseResultCaps;
       const finMsg = new Message();
       const finRoot = finMsg.initRoot(RpcMessage);
       const fin = finRoot._initFinish();
@@ -942,8 +971,17 @@ export class RpcConnection {
 
     switch (ret.which()) {
       case Return_Which.RESULTS: {
+        if (question.releasedResultCaps) {
+          this.questions.delete(questionId);
+          const err = new RpcExceptionError("Call canceled.", Exception_Type.FAILED);
+          question.error = err;
+          question.reject(err);
+          for (const listener of question.resolvedListeners) listener();
+          break;
+        }
         const results = ret.results;
         const caps = this.decodePayloadCaps(results);
+        this.questions.delete(questionId);
         question.resolvedCapRefs = caps;
         question.resolvedRoot = results.content;
         sendFinishIfNeeded(false);
@@ -968,6 +1006,7 @@ export class RpcConnection {
       }
       case Return_Which.EXCEPTION: {
         const err = new RpcExceptionError(ret.exception.reason, ret.exception.type);
+        this.questions.delete(questionId);
         question.error = err;
         sendFinishIfNeeded(true);
         question.reject(err);
@@ -976,6 +1015,7 @@ export class RpcConnection {
       }
       case Return_Which.CANCELED: {
         const err = new RpcExceptionError("Call canceled.", Exception_Type.FAILED);
+        this.questions.delete(questionId);
         question.error = err;
         sendFinishIfNeeded(true);
         question.reject(err);
@@ -985,6 +1025,7 @@ export class RpcConnection {
       case Return_Which.RESULTS_SENT_ELSEWHERE: {
         const emptyMsg = new Message();
         const emptyRoot = emptyMsg.initRoot(Void);
+        this.questions.delete(questionId);
         question.resolvedRoot = emptyRoot;
         sendFinishIfNeeded(false);
         question.resolve({ content: emptyRoot, getCap: () => null, release: () => {} });
@@ -993,6 +1034,7 @@ export class RpcConnection {
       }
       default: {
         const err = new RpcExceptionError("Unsupported Return arm.", Exception_Type.UNIMPLEMENTED);
+        this.questions.delete(questionId);
         question.error = err;
         sendFinishIfNeeded(true);
         question.reject(err);
@@ -1009,32 +1051,28 @@ export class RpcConnection {
       resolveFn = resolve;
       rejectFn = reject;
     });
-    // Prevent unhandled rejection if caller pipelines without directly awaiting the intermediate question.
     promise.catch(() => {});
     const entry: QuestionEntry = {
       id: questionId,
       sentParamExportIds,
+      promise,
       resolve: resolveFn,
       reject: rejectFn,
       finished: false,
+      releasedResultCaps: false,
       resolvedCapRefs: [],
       retainedCapIndices: new Set<number>(),
       resolvedListeners: [],
     };
     this.questions.set(questionId, entry);
-    this.questionPromises.set(questionId, promise);
     return entry;
   }
 
-  private readonly questionPromises = new Map<number, Promise<RpcAnswerResult>>();
-
   private makeQuestionHandle(entry: QuestionEntry, signal?: AbortSignal): RpcQuestionHandle {
-    const promise = this.questionPromises.get(entry.id) ?? Promise.reject(new Error("Missing question promise."));
-    this.questionPromises.delete(entry.id);
-
     const cancel = () => {
       if (entry.finished || this.closed) return;
       entry.finished = true;
+      entry.releasedResultCaps = true;
       const finMsg = new Message();
       const finRoot = finMsg.initRoot(RpcMessage);
       const fin = finRoot._initFinish();
@@ -1049,13 +1087,14 @@ export class RpcConnection {
       } else {
         const onAbort = () => cancel();
         signal.addEventListener("abort", onAbort, { once: true });
-        void promise.finally(() => signal.removeEventListener("abort", onAbort));
+        const cleanup = () => signal.removeEventListener("abort", onAbort);
+        void entry.promise.then(cleanup, cleanup);
       }
     }
 
     return {
       questionId: entry.id,
-      promise,
+      promise: entry.promise,
       pipeline: (pointerFieldIndex) => this.createPromisedClientRef(entry, [pointerFieldIndex]),
       cancel,
     };
@@ -1073,7 +1112,12 @@ export class RpcConnection {
     }
     const questionId = this.nextQuestionId++;
     const sentExportIds: number[] = [];
-    const capDescriptors: ({ readonly kind: "none" } | { readonly kind: "export"; readonly id: number } | { readonly kind: "import"; readonly id: number })[] = [];
+    type EncodedCap =
+      | { readonly kind: "none" }
+      | { readonly kind: "export"; readonly id: number }
+      | { readonly kind: "import"; readonly id: number }
+      | { readonly kind: "promised"; readonly questionId: number; readonly transform: readonly number[] };
+    const capDescriptors: EncodedCap[] = [];
 
     const msg = new Message();
     const root = msg.initRoot(RpcMessage);
@@ -1097,9 +1141,40 @@ export class RpcConnection {
         capDescriptors.push({ kind: "export", id: exp.id });
         return capDescriptors.length - 1;
       }
+      const localCap = this.localClientRefCaps.get(cap);
+      if (localCap !== undefined) {
+        const exp = this.exportLocalCap(localCap);
+        sentExportIds.push(exp.id);
+        capDescriptors.push({ kind: "export", id: exp.id });
+        return capDescriptors.length - 1;
+      }
       const resolvedImport = this.importIdOfClientRef(cap);
       if (resolvedImport !== undefined) {
         capDescriptors.push({ kind: "import", id: resolvedImport });
+        return capDescriptors.length - 1;
+      }
+      const promised = this.promisedClientRefTargets.get(cap);
+      if (promised !== undefined) {
+        const resolvedRef = promised.getResolvedRef();
+        if (resolvedRef !== undefined) {
+          if (resolvedRef !== null) {
+            const impId = this.importIdOfClientRef(resolvedRef);
+            if (impId !== undefined) {
+              capDescriptors.push({ kind: "import", id: impId });
+              return capDescriptors.length - 1;
+            }
+            const resolvedLocal = this.localClientRefCaps.get(resolvedRef);
+            if (resolvedLocal !== undefined) {
+              const exp = this.exportLocalCap(resolvedLocal);
+              sentExportIds.push(exp.id);
+              capDescriptors.push({ kind: "export", id: exp.id });
+              return capDescriptors.length - 1;
+            }
+          }
+          capDescriptors.push({ kind: "none" });
+          return capDescriptors.length - 1;
+        }
+        capDescriptors.push({ kind: "promised", questionId: promised.question.id, transform: promised.transform });
         return capDescriptors.length - 1;
       }
       capDescriptors.push({ kind: "none" });
@@ -1114,8 +1189,18 @@ export class RpcConnection {
           capTable.at(i).none = true;
         } else if (item.kind === "export") {
           capTable.at(i).senderHosted = item.id;
-        } else {
+        } else if (item.kind === "import") {
           capTable.at(i).receiverHosted = item.id;
+        } else {
+          const ra = capTable.at(i)._initReceiverAnswer();
+          ra.questionId = item.questionId;
+          if (item.transform.length > 0) {
+            const ops = ra._initTransform(item.transform.length);
+            for (let j = 0; j < item.transform.length; j++) {
+              const field = item.transform[j];
+              if (field !== undefined) ops.at(j).getPointerField = field;
+            }
+          }
         }
       }
     }
@@ -1126,6 +1211,11 @@ export class RpcConnection {
   }
 
   private readonly clientRefImportIds = new WeakMap<RpcClientRef, number>();
+  private readonly localClientRefCaps = new WeakMap<RpcClientRef, RpcCapability>();
+  private readonly promisedClientRefTargets = new WeakMap<
+    RpcClientRef,
+    { readonly question: QuestionEntry; readonly transform: readonly number[]; readonly getResolvedRef: () => RpcClientRef | null | undefined }
+  >();
 
   private resolveImportTarget(importId: number): ImportResolution {
     const visited = new Set<number>();
@@ -1244,7 +1334,7 @@ export class RpcConnection {
       question.resolvedListeners.push(resolveNow);
     }
 
-    return {
+    const ref: RpcClientRef = {
       call: (interfaceId, methodId, buildParams, options) => {
         if (released) return this.brokenQuestionHandle(new RpcExceptionError("Capability already released."));
         if (resolvedRef !== undefined) {
@@ -1277,10 +1367,12 @@ export class RpcConnection {
         }
       },
     };
+    this.promisedClientRefTargets.set(ref, { question, transform, getResolvedRef: () => resolvedRef });
+    return ref;
   }
 
   private createLocalClientRef(cap: RpcCapability): RpcClientRef {
-    return {
+    const ref: RpcClientRef = {
       call: (interfaceId, methodId, buildParams, options) => {
         const msg = new Message();
         const paramsRoot = new Pointer(msg.getSegment(0), 0);
@@ -1330,6 +1422,8 @@ export class RpcConnection {
       },
       release: () => {},
     };
+    this.localClientRefCaps.set(ref, cap);
+    return ref;
   }
 
   private brokenClientRef(error: Error): RpcClientRef {

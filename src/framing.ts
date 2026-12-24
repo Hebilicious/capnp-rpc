@@ -150,6 +150,7 @@ export function packCapnpFrame(unpacked: Uint8Array): Uint8Array {
 export class PackedStreamFrameDecoder {
   private readonly maxMessageBytes: number;
   private readonly maxWords: number;
+  private readonly maxFrames: number | undefined;
   private buf: Uint8Array = new Uint8Array(0);
   private readPos = 0;
 
@@ -159,9 +160,10 @@ export class PackedStreamFrameDecoder {
   private frameBytes: Uint8Array | undefined;
   private unpackedWords = 0;
 
-  constructor(maxMessageBytes: number = DEFAULT_CAPNP_LIMITS.maxMessageBytes) {
+  constructor(maxMessageBytes: number = DEFAULT_CAPNP_LIMITS.maxMessageBytes, maxFrames?: number) {
     this.maxMessageBytes = maxMessageBytes;
     this.maxWords = Math.floor(maxMessageBytes / 8);
+    this.maxFrames = maxFrames;
   }
 
   get hasPendingBytes(): boolean {
@@ -180,6 +182,9 @@ export class PackedStreamFrameDecoder {
     const frames: Uint8Array[] = [];
     for (;;) {
       if (this.readPos >= this.buf.byteLength) break;
+      if (this.maxFrames !== undefined && frames.length >= this.maxFrames) {
+        throw new CapnpFramingError("malformed-frame", "Incomplete or trailing bytes in packed Cap'n Proto frame.");
+      }
       const startPos = this.readPos;
       const tag = this.buf[this.readPos] ?? 0;
 
@@ -305,7 +310,7 @@ export class PackedStreamFrameDecoder {
 }
 
 export function unpackCapnpFrame(packed: Uint8Array, maxMessageBytes: number = DEFAULT_CAPNP_LIMITS.maxMessageBytes): Uint8Array {
-  const decoder = new PackedStreamFrameDecoder(maxMessageBytes);
+  const decoder = new PackedStreamFrameDecoder(maxMessageBytes, 1);
   const frames = decoder.push(packed);
   if (frames.length !== 1 || decoder.hasPendingBytes) {
     throw new CapnpFramingError("malformed-frame", "Incomplete or trailing bytes in packed Cap'n Proto frame.");
@@ -444,6 +449,21 @@ function toBinaryPayload(data: unknown): Uint8Array | "text" | "unknown" {
   return "unknown";
 }
 
+function closeWebSocketSafely(socket: BinaryWebSocketLike, code?: number, reason?: string): void {
+  try {
+    socket.close(code, reason);
+  } catch {
+    try {
+      socket.close(1000, reason);
+    } catch {
+      try {
+        socket.close();
+      } catch {
+      }
+    }
+  }
+}
+
 export function webSocketCapnpTransport(
   socket: BinaryWebSocketLike,
   limits?: CapnpLimits,
@@ -473,17 +493,17 @@ export function webSocketCapnpTransport(
     const rawData = isObjectRecord(event) ? event.data : undefined;
     const payload = toBinaryPayload(rawData);
     if (payload === "text") {
-      socket.close(closeCodes.unsupportedData, "Text frames are not allowed.");
+      closeWebSocketSafely(socket, closeCodes.unsupportedData, "Text frames are not allowed.");
       emitClose(new CapnpFramingError("malformed-frame", "Text frames are not allowed on Cap'n Proto WebSocket."));
       return;
     }
     if (payload === "unknown") {
-      socket.close(closeCodes.protocolError, "Unsupported WebSocket payload.");
+      closeWebSocketSafely(socket, closeCodes.protocolError, "Unsupported WebSocket payload.");
       emitClose(new CapnpFramingError("malformed-frame", "Unsupported WebSocket payload."));
       return;
     }
     if (payload.byteLength > resolved.maxMessageBytes) {
-      socket.close(closeCodes.messageTooBig, "Message exceeds limit.");
+      closeWebSocketSafely(socket, closeCodes.messageTooBig, "Message exceeds limit.");
       emitClose(new CapnpFramingError("message-too-big", `Cap'n Proto message exceeds ${resolved.maxMessageBytes} bytes.`));
       return;
     }
@@ -494,7 +514,7 @@ export function webSocketCapnpTransport(
       } else {
         const expected = inspectCapnpFrameLength(payload, resolved.maxMessageBytes);
         if (expected === undefined || expected !== payload.byteLength) {
-          socket.close(closeCodes.protocolError, "Malformed Cap'n Proto frame.");
+          closeWebSocketSafely(socket, closeCodes.protocolError, "Malformed Cap'n Proto frame.");
           emitClose(new CapnpFramingError("malformed-frame", "Malformed Cap'n Proto frame."));
           return;
         }
@@ -504,7 +524,7 @@ export function webSocketCapnpTransport(
       const code = error instanceof CapnpFramingError && error.code === "message-too-big"
         ? closeCodes.messageTooBig
         : closeCodes.protocolError;
-      socket.close(code, error instanceof Error ? error.message : "Framing error.");
+      closeWebSocketSafely(socket, code, error instanceof Error ? error.message : "Framing error.");
       emitClose(error instanceof Error ? error : new Error(String(error)));
       return;
     }
@@ -537,7 +557,7 @@ export function webSocketCapnpTransport(
     close: (code = closeCodes.normal, reason = "") => {
       if (closed) return;
       try {
-        socket.close(code, reason);
+        closeWebSocketSafely(socket, code, reason);
       } finally {
         emitClose();
       }
@@ -553,19 +573,22 @@ export function memoryCapnpTransportPair(limits?: CapnpLimits): readonly [CapnpC
   let onCloseB: ((error?: Error) => void) | undefined;
   const queueA: Uint8Array[] = [];
   const queueB: Uint8Array[] = [];
+  let closing = false;
   let closed = false;
 
   const closeBoth = (error?: Error) => {
-    if (closed) return;
-    closed = true;
+    if (closing) return;
+    closing = true;
     queueMicrotask(() => {
+      if (closed) return;
+      closed = true;
       onCloseA?.(error);
       onCloseB?.(error);
     });
   };
 
   const deliver = (frame: Uint8Array, isToB: boolean) => {
-    if (closed) return;
+    if (closing || closed) return;
     if (frame.byteLength > resolved.maxMessageBytes) {
       closeBoth(new CapnpFramingError("message-too-big", `Cap'n Proto message exceeds ${resolved.maxMessageBytes} bytes.`));
       return;
