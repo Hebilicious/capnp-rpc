@@ -1,6 +1,6 @@
 {
   "name": "capnp-rpc",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Pure TypeScript Level 1 two-party Cap'n Proto RPC runtime and stream/WebSocket framing built on capnp-es.",
   "license": "MIT",
   "author": "Hebilicious",
