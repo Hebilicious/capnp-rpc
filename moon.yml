@@ -1,0 +1,86 @@
+language: "typescript"
+layer: "library"
+
+project:
+  title: "capnp-rpc"
+  description: "Pure TypeScript Level 1 Cap'n Proto RPC runtime and stream/WebSocket framing built on capnp-es."
+
+tasks:
+  build:
+    description: "Build ESM bundles and TypeScript declarations into dist/ with tsdown."
+    command: "pnpm"
+    args: ["exec", "tsdown"]
+    inputs:
+      - "src/**/*.ts"
+      - "tsdown.config.ts"
+      - "tsconfig.json"
+      - "package.json"
+    outputs:
+      - "dist/**/*"
+
+  typecheck:
+    description: "Run strict TypeScript typechecking."
+    command: "pnpm"
+    args: ["exec", "tsc", "--noEmit"]
+    inputs:
+      - "src/**/*.ts"
+      - "test/**/*.ts"
+      - "scripts/**/*.ts"
+      - "tsdown.config.ts"
+      - "tsconfig.json"
+      - "package.json"
+
+  lint:
+    description: "Run type-aware oxlint across the repository."
+    command: "pnpm"
+    args: ["exec", "oxlint", "--type-aware", "--deny-warnings", "."]
+    inputs:
+      - "src/**/*.ts"
+      - "test/**/*.ts"
+      - "scripts/**/*.ts"
+      - "tsdown.config.ts"
+      - "tsconfig.json"
+      - ".oxlintrc.json"
+      - "package.json"
+
+  test:
+    description: "Run unit, Node transport, WebSocket, and C++ capnp framing interop tests."
+    command: "node"
+    args: ["--test", "test/*.test.ts"]
+    inputs:
+      - "src/**/*.ts"
+      - "test/**/*.ts"
+      - "testdata/**/*"
+      - "package.json"
+
+  test-pack:
+    deps: ["build"]
+    description: "Verify browser bundle purity (zero Node/ws imports in core entries) and packed npm tarball install + strict typecheck."
+    command: "node"
+    args: ["scripts/check-bundle.ts"]
+    inputs:
+      - "dist/**/*"
+      - "scripts/check-bundle.ts"
+      - "package.json"
+      - "LICENSE"
+      - "README.md"
+
+  check-kazix:
+    description: "Verify Kazix release configuration."
+    command: "kazix"
+    args: ["versions", "check"]
+    inputs:
+      - "kazix.pkl"
+      - "package.json"
+
+  verify:
+    description: "Run all build, lint, typecheck, test, interop, bundle/tarball, and release config checks."
+    deps:
+      - "build"
+      - "typecheck"
+      - "lint"
+      - "test"
+      - "test-pack"
+      - "check-kazix"
+    command: "nu"
+    args: ["-c", "print 'all capnp-rpc checks passed'"]

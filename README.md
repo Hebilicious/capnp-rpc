@@ -1,0 +1,119 @@
+# capnp-rpc
+
+Pure TypeScript Level 1 two-party Cap'n Proto RPC runtime and stream/WebSocket framing built on [`capnp-es`](https://github.com/unjs/capnp-es).
+
+## Entries
+
+- **`capnp-rpc`** (`.`): re-exports framing and RPC. Pure ESM, `"sideEffects": false`, zero Node.js built-ins — runs in browsers, Cloudflare Workers, Deno, Bun, and Node.js.
+- **`capnp-rpc/framing`**: unpacked and packed Cap'n Proto stream framing (`StreamFrameDecoder`, `PackedStreamFrameDecoder`, `packCapnpFrame`, `unpackCapnpFrame`, `inspectCapnpFrameLength`, `decodeCapnpMessage`), browser/WHATWG `WebSocket` transport (`webSocketCapnpTransport`), and in-memory transport pairs (`memoryCapnpTransportPair`).
+- **`capnp-rpc/rpc`**: Level 1 two-party `rpc.capnp` connection (`RpcConnection`) with 1-RTT multi-hop promise pipelining, capability tables, cancellation, and `Disembargo` loopback support.
+- **`capnp-rpc/node`**: Node.js `Duplex` stream adapter (`streamCapnpTransport`, supporting unpacked, packed, and custom `StreamFraming` codecs) and optional `ws` WebSocket adapter (`nodeWebSocketCapnpTransport`).
+
+## Install
+
+```sh
+pnpm add capnp-rpc capnp-es
+```
+
+If you use `nodeWebSocketCapnpTransport` from `capnp-rpc/node`, also install `ws`:
+
+```sh
+pnpm add ws
+```
+
+## Quick Examples
+
+### 1-RTT promise pipelining
+
+```ts
+import { ObjectSize, utils } from "capnp-es";
+import {
+  RpcConnection,
+  initStructAtPtr,
+  memoryCapnpTransportPair,
+  readRootStruct,
+  writeInterfaceField,
+} from "capnp-rpc";
+import type { RpcCapability } from "capnp-rpc";
+
+const IFACE_FACTORY = 0x1111222233334444n;
+const IFACE_WORKER = 0x5555666677778888n;
+
+const worker: RpcCapability = {
+  call: (_iface, _method, params) => {
+    const text = utils.getText(0, readRootStruct(params));
+    return {
+      build: (root) => {
+        const out = initStructAtPtr(root, new ObjectSize(0, 1));
+        utils.setText(0, `echo:${text}`, out);
+      },
+    };
+  },
+};
+
+const factory: RpcCapability = {
+  call: () => ({
+    build: (root, exportCap) => {
+      const out = initStructAtPtr(root, new ObjectSize(0, 1));
+      writeInterfaceField(out, 0, exportCap(worker));
+    },
+  }),
+};
+
+const [clientTransport, serverTransport] = memoryCapnpTransportPair();
+const server = new RpcConnection(serverTransport, { bootstrap: factory });
+const client = new RpcConnection(clientTransport);
+
+const boot = client.bootstrap();
+const factoryCall = boot.call(IFACE_FACTORY, 0, (root) => {
+  initStructAtPtr(root, new ObjectSize(0, 0));
+});
+const pipelinedWorker = factoryCall.pipeline(0);
+const echoCall = pipelinedWorker.call(IFACE_WORKER, 0, (root) => {
+  const params = initStructAtPtr(root, new ObjectSize(0, 1));
+  utils.setText(0, "pipelined", params);
+});
+
+const echoRes = await echoCall.promise;
+console.log(utils.getText(0, readRootStruct(echoRes.content))); // "echo:pipelined"
+
+echoRes.release();
+pipelinedWorker.release();
+(await factoryCall.promise).release();
+boot.release();
+client.close();
+server.close();
+```
+
+### Packed framing over Node.js TCP or WebSocket
+
+```ts
+import net from "node:net";
+import { RpcConnection } from "capnp-rpc";
+import { streamCapnpTransport } from "capnp-rpc/node";
+
+const socket = net.createConnection({ host: "127.0.0.1", port: 9000 });
+const conn = new RpcConnection(streamCapnpTransport(socket, undefined, true));
+```
+
+## RPC Scope & Resource Limits
+
+`capnp-rpc` implements **Cap'n Proto RPC Level 1** (two-party):
+
+- Supported: `Bootstrap`, `Call`, `Return`, `Finish` (including early cancellation and capability release), `Resolve` (`senderHosted`, `senderPromise` chains, `receiverHosted`, `receiverAnswer`), `Release`, `Disembargo` (`senderLoopback` / `receiverLoopback`), `Abort`, `Unimplemented` echoing for unknown message tags, multi-hop 1-RTT promise pipelining, and capability reference counting.
+- Out of scope (Level 3+): three-party handoffs (`Provide` / `Accept` / `Join` / `ThirdPartyCapId` vine resolution) and persistence (`Save` / `Restore`).
+
+All frame decoders and `RpcConnection` enforce `CapnpLimits`:
+
+- `maxMessageBytes` (default `8_388_608` bytes): checked before allocating frame buffers in `StreamFrameDecoder`, `PackedStreamFrameDecoder`, `decodeCapnpMessage`, and WebSocket transports.
+- `traversalLimitWords` (default `8_388_608` words): applied to every decoded `capnp-es` `Message`.
+- `nestingLimit` (default `64`): applied as pointer depth limit when reading incoming RPC messages.
+- `MAX_SEGMENTS` (`512`): caps segment table count.
+
+## Verification
+
+Run build, strict typecheck, type-aware `oxlint`, unit/Node/WebSocket/C++ `capnp` interop tests, browser bundle purity, tarball install smoke test, and Kazix check:
+
+```sh
+moon run verify
+```

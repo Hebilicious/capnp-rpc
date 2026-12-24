@@ -1,0 +1,75 @@
+{
+  "name": "capnp-rpc",
+  "version": "0.0.0",
+  "description": "Pure TypeScript Level 1 two-party Cap'n Proto RPC runtime and stream/WebSocket framing built on capnp-es.",
+  "license": "MIT",
+  "author": "Hebilicious",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Hebilicious/capnp-rpc.git"
+  },
+  "homepage": "https://capnp-rpc.hebilicious.workers.dev",
+  "bugs": {
+    "url": "https://github.com/Hebilicious/capnp-rpc/issues"
+  },
+  "keywords": [
+    "capnproto",
+    "capnp",
+    "capnp-es",
+    "rpc",
+    "promise-pipelining",
+    "typescript",
+    "websocket"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./framing": "./src/framing.ts",
+    "./rpc": "./src/rpc.ts",
+    "./node": "./src/node.ts"
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      },
+      "./framing": {
+        "types": "./dist/framing.d.ts",
+        "import": "./dist/framing.js"
+      },
+      "./rpc": {
+        "types": "./dist/rpc.d.ts",
+        "import": "./dist/rpc.js"
+      },
+      "./node": {
+        "types": "./dist/node.d.ts",
+        "import": "./dist/node.js"
+      }
+    }
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "capnp-es": "^0.0.17"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@types/ws": "8.18.2",
+    "esbuild": "0.28.2",
+    "oxlint": "1.99.0",
+    "oxlint-tsgolint": "7.1.2000",
+    "tsdown": "0.23.12",
+    "typescript": "7.1.2",
+    "ws": "8.23.4"
+  },
+  "packageManager": "pnpm@12.30.1"
+}
