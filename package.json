@@ -1,6 +1,6 @@
 {
   "name": "capnp-typescript",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Zero-dependency pure TypeScript Cap'n Proto serialization, schema compiler, and Level 1-4 RPC runtime.",
   "license": "MIT",
   "author": "Hebilicious",
