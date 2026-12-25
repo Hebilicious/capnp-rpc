@@ -1,22 +1,22 @@
 import assert from "node:assert/strict";
 import net from "node:net";
 import { test } from "node:test";
-import { ObjectSize, utils } from "capnp-es";
 import { WebSocket, WebSocketServer } from "ws";
 
 import { nodeWebSocketCapnpTransport, streamCapnpTransport } from "../src/node.ts";
 import { initStructAtPtr, readRootStruct, RpcConnection } from "../src/rpc.ts";
 import type { RpcCapability } from "../src/rpc.ts";
+import { ObjectSize } from "../src/wire.ts";
 
 const ECHO_IFACE = 0xdeadbeef0001n;
 
 const echoCap: RpcCapability = {
   call: (_iface, _method, params) => {
-    const text = utils.getText(0, readRootStruct(params));
+    const text = readRootStruct(params).getText(0);
     return {
       build: (root) => {
         const out = initStructAtPtr(root, new ObjectSize(0, 1));
-        utils.setText(0, `node:${text}`, out);
+        out.setText(0, `node:${text}`);
       },
     };
   },
@@ -43,9 +43,9 @@ for (const packed of [false, true] as const) {
       const boot = clientConn.bootstrap();
       const res = await boot.call(ECHO_IFACE, 0, (root) => {
         const s = initStructAtPtr(root, new ObjectSize(0, 1));
-        utils.setText(0, packed ? "packed-tcp" : "unpacked-tcp", s);
+        s.setText(0, packed ? "packed-tcp" : "unpacked-tcp");
       }).promise;
-      assert.equal(utils.getText(0, readRootStruct(res.content)), packed ? "node:packed-tcp" : "node:unpacked-tcp");
+      assert.equal(readRootStruct(res.content).getText(0), packed ? "node:packed-tcp" : "node:unpacked-tcp");
       res.release();
       boot.release();
     } finally {
@@ -76,9 +76,9 @@ for (const packed of [false, true] as const) {
       const boot = clientConn.bootstrap();
       const res = await boot.call(ECHO_IFACE, 0, (root) => {
         const s = initStructAtPtr(root, new ObjectSize(0, 1));
-        utils.setText(0, packed ? "packed-ws" : "unpacked-ws", s);
+        s.setText(0, packed ? "packed-ws" : "unpacked-ws");
       }).promise;
-      assert.equal(utils.getText(0, readRootStruct(res.content)), packed ? "node:packed-ws" : "node:unpacked-ws");
+      assert.equal(readRootStruct(res.content).getText(0), packed ? "node:packed-ws" : "node:unpacked-ws");
       res.release();
       boot.release();
     } finally {

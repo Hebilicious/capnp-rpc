@@ -1,6 +1,6 @@
 ---
 title: "capnp-typescript: Cap'n Proto RPC for TypeScript"
-description: "Pure TypeScript Level 1 two-party Cap'n Proto RPC runtime and stream/WebSocket framing built on capnp-es. Runs in browsers, Workers, Deno, Bun, and Node.js."
+description: "Zero-dependency pure TypeScript Cap'n Proto serialization, schema compiler, and Level 1-4 RPC runtime. Runs in browsers, Workers, Deno, Bun, and Node.js."
 ---
 
 <script setup>
@@ -13,11 +13,11 @@ import PipelineDemo from "../src/components/PipelineDemo.vue";
 <h1>Cap'n Proto RPC <span>for TypeScript</span></h1>
 
 <p class="lead">
-  Pure TypeScript Level 1 two-party Cap'n Proto RPC and stream/WebSocket framing built on <code>capnp-es</code>. Zero Node built-ins in the core — runs directly in browsers, Cloudflare Workers, Deno, Bun, and Node.js.
+  Zero-dependency pure TypeScript Cap'n Proto wire codec, schema compiler, and Level 1–4 RPC runtime. Zero Node built-ins in the core — runs directly in browsers, Cloudflare Workers, Deno, Bun, and Node.js.
 </p>
 
 <div class="cta-row">
-  <code class="cta-install">pnpm add capnp-typescript capnp-es</code>
+  <code class="cta-install">pnpm add capnp-typescript</code>
   <a class="cta-docs" href="/docs/">Read the docs →</a>
 </div>
 
@@ -35,12 +35,12 @@ Both lanes above run the real `capnp-typescript` runtime right in your browser. 
 const gallery = client.bootstrap();
 const albumCall = gallery.call(IFACE_GALLERY, 0, (root) => {
   const s = initStructAtPtr(root, new ObjectSize(0, 1));
-  utils.setText(0, "tokyo-2026", s);
+  s.setText(0, "tokyo-2026");
 });
 const album = albumCall.pipeline(0);
 const photoCall = album.call(IFACE_ALBUM, 0, (root) => {
   const s = initStructAtPtr(root, new ObjectSize(0, 1));
-  utils.setText(0, "sunset.avif", s);
+  s.setText(0, "sunset.avif");
 });
 
 const photoRes = await photoCall.promise;

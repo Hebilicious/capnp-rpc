@@ -5,12 +5,12 @@ description: "Install capnp-typescript, wire up browser WebSocket or Node.js str
 
 # Documentation
 
-`capnp-typescript` (`v%CAPNP_TYPESCRIPT_VERSION%`) is a pure TypeScript Level 1 two-party Cap'n Proto RPC runtime and framing library built on [`capnp-es`](https://github.com/unjs/capnp-es).
+`capnp-typescript` (`v%CAPNP_TYPESCRIPT_VERSION%`) is a zero-dependency pure TypeScript Cap'n Proto serialization library, schema compiler, and Level 1–4 RPC runtime.
 
 ## Install
 
 ```sh
-pnpm add capnp-typescript capnp-es
+pnpm add capnp-typescript
 ```
 
 `capnp-typescript` is pure ESM with `"sideEffects": false` and zero Node.js built-ins in its core entries. If you use `nodeWebSocketCapnpTransport` from `capnp-typescript/node` with `ws`, install `ws` alongside it.
@@ -29,8 +29,8 @@ pnpm add capnp-typescript capnp-es
 Send `Bootstrap` and chained calls in one round trip with `handle.pipeline(pointerFieldIndex)`:
 
 ```ts
-import { ObjectSize, utils } from "capnp-es";
 import {
+  ObjectSize,
   RpcConnection,
   initStructAtPtr,
   memoryCapnpTransportPair,
@@ -44,11 +44,11 @@ const IFACE_WORKER = 0x5555666677778888n;
 
 const worker: RpcCapability = {
   call: (_iface, _method, params) => {
-    const text = utils.getText(0, readRootStruct(params));
+    const text = readRootStruct(params).getText(0);
     return {
       build: (root) => {
         const out = initStructAtPtr(root, new ObjectSize(0, 1));
-        utils.setText(0, `echo:${text}`, out);
+        out.setText(0, `echo:${text}`);
       },
     };
   },
@@ -74,11 +74,11 @@ const factoryCall = boot.call(IFACE_FACTORY, 0, (root) => {
 const pipelinedWorker = factoryCall.pipeline(0);
 const echoCall = pipelinedWorker.call(IFACE_WORKER, 0, (root) => {
   const params = initStructAtPtr(root, new ObjectSize(0, 1));
-  utils.setText(0, "pipelined", params);
+  params.setText(0, "pipelined");
 });
 
 const echoRes = await echoCall.promise;
-console.log(utils.getText(0, readRootStruct(echoRes.content)));
+console.log(readRootStruct(echoRes.content).getText(0));
 
 echoRes.release();
 pipelinedWorker.release();
@@ -134,16 +134,18 @@ Every decoder and transport enforces `CapnpLimits`:
 | Limit | Default | Enforcement |
 | --- | --- | --- |
 | `maxMessageBytes` | `8_388_608` (8 MiB) | Checked from the segment header before allocating full frame buffers; checked before concatenating fragmented `ws` buffers |
-| `traversalLimitWords` | `8_388_608` words | Applied to every decoded `capnp-es` `Message` |
+| `traversalLimitWords` | `8_388_608` words | Applied to every decoded `Message` |
 | `nestingLimit` | `64` | Applied as pointer `depthLimit` on incoming RPC messages |
 | `MAX_SEGMENTS` | `512` | Rejects malformed headers declaring too many segments |
 
 Packed single-frame decoding (`unpackCapnpFrame`) rejects trailing packed frames immediately after the first complete frame without expanding subsequent frames.
 
-## Level 1 RPC scope
+## RPC Levels 1–4 scope
 
-- **Supported:** `Bootstrap`, `Call`, `Return` (`results`, `exception`, `canceled`, `resultsSentElsewhere`), `Finish` (including early cancellation without double-releasing capabilities or dropping queued pipelined calls), `Resolve` (`senderHosted`, `senderPromise` chains, `receiverHosted`, `receiverAnswer`, plus safe release on late `Resolve`), `Release`, `Disembargo` (`senderLoopback` / `receiverLoopback` with target validation), `Abort`, `Unimplemented` echo for unknown tags, multi-hop promise pipelining, and capability reference counting.
-- **Out of scope (Level 3+):** three-party handoffs (`Provide`, `Accept`, `Join`, `ThirdPartyCapId` vines) and persistence (`Save`, `Restore`).
+- **Level 1 (Two-party):** `Bootstrap`, `Call`, `Return` (`results`, `exception`, `canceled`, `resultsSentElsewhere`, `takeFromOtherQuestion`), `Finish` (including early cancellation with `AbortSignal`), `Resolve`, `Release`, `Disembargo` (`senderLoopback` / `receiverLoopback` E-order embargoes), `Abort`, `Unimplemented`, multi-hop 1-RTT promise pipelining, cross-connection capability proxying, `openRpcStream` backpressure, and `FinalizationRegistry` leak cleanup.
+- **Level 2 (Persistence):** `Persistent` capability interface (`makePersistentCapability`, `PersistentRegistry` / `SturdyRefStore`, `saveCapability`, `conn.restore`, `vat.restore`) with owner/vat sealing (`sealFor`).
+- **Level 3 (Three-party handoff):** Pluggable `VatNetwork`, `MemoryVatNetwork` / `createMemoryVatCluster`, and `Vat` orchestrator (`Provide`, `Accept`, `ThirdPartyCapDescriptor` / `thirdPartyHosted` with Level 1/2 vine fallback, `Disembargo` `accept`/`provide`, `acceptFromThirdParty`).
+- **Level 4 (Capability equivalence):** `Join` protocol (`joinCapabilities`, `vat.joinCapabilities`) across local refs, same-connection imports, and multi-vat proxy diamonds.
 
 ## Reference interop
 

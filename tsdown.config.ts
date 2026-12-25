@@ -5,6 +5,7 @@ export default defineConfig({
     index: "src/index.ts",
     framing: "src/framing.ts",
     rpc: "src/rpc.ts",
+    vat: "src/vat.ts",
     node: "src/node.ts",
     wire: "src/wire.ts",
     schema: "src/schema.ts",
