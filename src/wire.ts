@@ -562,7 +562,7 @@ export interface StructMeta {
   readonly size: ObjectSize;
 }
 
-export interface StructCtor<T extends Struct> {
+export interface StructCtor<T extends StructView> {
   readonly _capnp: StructMeta;
   new (
     message: Message,
@@ -734,11 +734,11 @@ export class Message {
     return this.rootPointer().initStruct(size);
   }
 
-  getRoot<T extends Struct>(ctor: StructCtor<T>): T {
+  getRoot<T extends StructView>(ctor: StructCtor<T>): T {
     return this.rootPointer().getAs(ctor);
   }
 
-  initRoot<T extends Struct>(ctor: StructCtor<T>): T {
+  initRoot<T extends StructView>(ctor: StructCtor<T>): T {
     return this.rootPointer().initAs(ctor);
   }
 
@@ -1228,7 +1228,7 @@ export class Pointer {
     );
   }
 
-  getAs<T extends Struct>(ctor: StructCtor<T>): T {
+  getAs<T extends StructView>(ctor: StructCtor<T>): T {
     const s = this.getStruct();
     return new ctor(s.message, s.segmentId, s.byteOffset, s.dataByteLength, s.pointerCount, s.depth);
   }
@@ -1276,7 +1276,7 @@ export class Pointer {
     );
   }
 
-  initAs<T extends Struct>(ctor: StructCtor<T>): T {
+  initAs<T extends StructView>(ctor: StructCtor<T>): T {
     const s = this.initStruct(ctor._capnp.size);
     return new ctor(s.message, s.segmentId, s.byteOffset, s.dataByteLength, s.pointerCount, s.depth);
   }
@@ -1317,7 +1317,7 @@ export class Pointer {
     return upgraded;
   }
 
-  getOrInitAs<T extends Struct>(ctor: StructCtor<T>): T {
+  getOrInitAs<T extends StructView>(ctor: StructCtor<T>): T {
     const s = this.getOrInitStruct(ctor._capnp.size);
     return new ctor(s.message, s.segmentId, s.byteOffset, s.dataByteLength, s.pointerCount, s.depth);
   }
@@ -1394,6 +1394,39 @@ export class Pointer {
       targetLoc,
       (offsetWords) => encodeListPointer(offsetWords, ElementSize.BYTE, value.byteLength),
     );
+  }
+
+  initData(byteLength: number): Uint8Array {
+    this.assertWritable();
+    if (!Number.isInteger(byteLength) || byteLength < 0 || byteLength > MAX_UNSIGNED_29) {
+      throw new CapnpWireError("invalid-argument", "Data length out of 29-bit range.");
+    }
+    const words = bytesToWordsCeil(byteLength);
+    const targetLoc = this.message._allocWords(this.segmentId, words);
+    this.message._writePointerToTarget(
+      { segmentId: this.segmentId, byteOffset: this.byteOffset },
+      targetLoc,
+      (offsetWords) => encodeListPointer(offsetWords, ElementSize.BYTE, byteLength),
+    );
+    const seg = this.message._getSegment(targetLoc.segmentId);
+    return seg.bytes.subarray(targetLoc.byteOffset, targetLoc.byteOffset + byteLength);
+  }
+
+  setStruct(source: StructView): void {
+    this.assertWritable();
+    copyStructToPointer(source, this);
+  }
+
+  disownStructAs<T extends StructView>(ctor: StructCtor<T>): Orphan<T> {
+    this.assertWritable();
+    const frame = extractPointerFrame(this);
+    this.setNull();
+    return new Orphan(frame, ctor);
+  }
+
+  adoptStruct<T extends StructView>(orphan: Orphan<T>): void {
+    this.assertWritable();
+    orphan._adoptInto(this);
   }
 
   getList(expectedElementSize?: ElementSize): List {
@@ -1538,12 +1571,28 @@ export class Pointer {
     );
   }
 
-  getStructList<T extends Struct>(ctor: StructCtor<T>): StructList<T> {
+  getStructList<T extends StructView>(ctor: StructCtor<T>): StructList<T> {
     return new StructList(this.getList(), ctor);
   }
 
-  initStructList<T extends Struct>(count: number, ctor: StructCtor<T>): StructList<T> {
+  initStructList<T extends StructView>(count: number, ctor: StructCtor<T>): StructList<T> {
     return new StructList(this.initCompositeList(count, ctor._capnp.size), ctor);
+  }
+
+  getEnumList<T extends number>(decode: (raw: number) => T): EnumList<T> {
+    return new EnumList(this.getList(ElementSize.TWO_BYTES), decode);
+  }
+
+  initEnumList<T extends number>(count: number, decode: (raw: number) => T): EnumList<T> {
+    return new EnumList(this.initList(ElementSize.TWO_BYTES, count), decode);
+  }
+
+  getListList<TList>(elemCodec: ListCodec<TList>): ListList<TList> {
+    return new ListList(this.getList(ElementSize.POINTER), elemCodec);
+  }
+
+  initListList<TList>(count: number, elemCodec: ListCodec<TList>): ListList<TList> {
+    return new ListList(this.initList(ElementSize.POINTER, count), elemCodec);
   }
 
   getVoidList(): VoidList {
@@ -1712,7 +1761,7 @@ function relocatePointer(message: Message, oldLoc: PointerLocation, newLoc: Poin
   );
 }
 
-export class Struct {
+export class StructView {
   static readonly _capnp: StructMeta = {
     displayName: "Struct",
     id: 0n,
@@ -1726,7 +1775,8 @@ export class Struct {
   readonly dataWords: number;
   readonly pointerCount: number;
   readonly depth: number;
-  private readonly singleBitIndex: number | undefined;
+  /** @internal */
+  readonly _singleBitIndex: number | undefined;
 
   constructor(
     message: Message,
@@ -1744,15 +1794,30 @@ export class Struct {
     this.dataWords = Math.floor(dataByteLength / 8);
     this.pointerCount = pointerCount;
     this.depth = depth;
-    this.singleBitIndex = singleBitIndex;
+    this._singleBitIndex = singleBitIndex;
   }
+}
 
+export function asStruct(view: StructView): Struct {
+  if (view instanceof Struct) return view;
+  return new Struct(
+    view.message,
+    view.segmentId,
+    view.byteOffset,
+    view.dataByteLength,
+    view.pointerCount,
+    view.depth,
+    view._singleBitIndex,
+  );
+}
+
+export class Struct extends StructView {
   getBool(bitOffset: number, defaultValue = false): boolean {
-    if (this.singleBitIndex !== undefined) {
+    if (this._singleBitIndex !== undefined) {
       if (bitOffset !== 0) return defaultValue;
       const seg = this.message._getSegment(this.segmentId);
-      const bytePos = this.byteOffset + Math.floor(this.singleBitIndex / 8);
-      const bitMask = 1 << (this.singleBitIndex & 7);
+      const bytePos = this.byteOffset + Math.floor(this._singleBitIndex / 8);
+      const bitMask = 1 << (this._singleBitIndex & 7);
       const raw = ((seg.bytes[bytePos] ?? 0) & bitMask) !== 0;
       return raw !== defaultValue;
     }
@@ -1766,13 +1831,13 @@ export class Struct {
 
   setBool(bitOffset: number, value: boolean, defaultValue = false): void {
     const stored = value !== defaultValue;
-    if (this.singleBitIndex !== undefined) {
+    if (this._singleBitIndex !== undefined) {
       if (bitOffset !== 0) {
         throw new CapnpWireError("out-of-bounds", `Bool bit offset ${bitOffset} out of bounds for 1-bit struct.`);
       }
       const seg = this.message._getSegment(this.segmentId);
-      const bytePos = this.byteOffset + Math.floor(this.singleBitIndex / 8);
-      const bitMask = 1 << (this.singleBitIndex & 7);
+      const bytePos = this.byteOffset + Math.floor(this._singleBitIndex / 8);
+      const bitMask = 1 << (this._singleBitIndex & 7);
       const cur = seg.bytes[bytePos] ?? 0;
       seg.bytes[bytePos] = stored ? cur | bitMask : cur & (~bitMask & 0xff);
       return;
@@ -1964,7 +2029,7 @@ export class Struct {
     return this.getPointer(ptrIndex).getStruct();
   }
 
-  getStructAs<T extends Struct>(ptrIndex: number, ctor: StructCtor<T>): T {
+  getStructAs<T extends StructView>(ptrIndex: number, ctor: StructCtor<T>): T {
     return this.getPointer(ptrIndex).getAs(ctor);
   }
 
@@ -1972,7 +2037,7 @@ export class Struct {
     return this.getPointer(ptrIndex).initStruct(size);
   }
 
-  initStructAs<T extends Struct>(ptrIndex: number, ctor: StructCtor<T>): T {
+  initStructAs<T extends StructView>(ptrIndex: number, ctor: StructCtor<T>): T {
     return this.getPointer(ptrIndex).initAs(ctor);
   }
 
@@ -1980,8 +2045,24 @@ export class Struct {
     return this.getPointer(ptrIndex).getOrInitStruct(size);
   }
 
-  getOrInitStructAs<T extends Struct>(ptrIndex: number, ctor: StructCtor<T>): T {
+  getOrInitStructAs<T extends StructView>(ptrIndex: number, ctor: StructCtor<T>): T {
     return this.getPointer(ptrIndex).getOrInitAs(ctor);
+  }
+
+  initData(ptrIndex: number, byteLength: number): Uint8Array {
+    return this.getPointer(ptrIndex).initData(byteLength);
+  }
+
+  setStruct(ptrIndex: number, source: StructView): void {
+    this.getPointer(ptrIndex).setStruct(source);
+  }
+
+  disownStructAs<T extends StructView>(ptrIndex: number, ctor: StructCtor<T>): Orphan<T> {
+    return this.getPointer(ptrIndex).disownStructAs(ctor);
+  }
+
+  adoptStruct<T extends StructView>(ptrIndex: number, orphan: Orphan<T>): void {
+    this.getPointer(ptrIndex).adoptStruct(orphan);
   }
 
   getList(ptrIndex: number, expectedElementSize?: ElementSize): List {
@@ -1996,11 +2077,11 @@ export class Struct {
     return this.getPointer(ptrIndex).initCompositeList(count, elementSize);
   }
 
-  getStructList<T extends Struct>(ptrIndex: number, ctor: StructCtor<T>): StructList<T> {
+  getStructList<T extends StructView>(ptrIndex: number, ctor: StructCtor<T>): StructList<T> {
     return this.getPointer(ptrIndex).getStructList(ctor);
   }
 
-  initStructList<T extends Struct>(ptrIndex: number, count: number, ctor: StructCtor<T>): StructList<T> {
+  initStructList<T extends StructView>(ptrIndex: number, count: number, ctor: StructCtor<T>): StructList<T> {
     return this.getPointer(ptrIndex).initStructList(count, ctor);
   }
 
@@ -2240,7 +2321,7 @@ export class List {
     }
   }
 
-  getStructAs<T extends Struct>(index: number, ctor: StructCtor<T>): T {
+  getStructAs<T extends StructView>(index: number, ctor: StructCtor<T>): T {
     const s = this.getStruct(index);
     const bitIdx = this.elementSize === ElementSize.BIT ? index : undefined;
     return new ctor(s.message, s.segmentId, s.byteOffset, s.dataByteLength, s.pointerCount, s.depth, bitIdx);
@@ -2440,7 +2521,7 @@ export class InterfaceList extends TypedListBase<number | undefined> {
   }
 }
 
-export class StructList<T extends Struct> extends TypedListBase<T> {
+export class StructList<T extends StructView> extends TypedListBase<T> {
   private readonly ctor: StructCtor<T>;
 
   constructor(list: List, ctor: StructCtor<T>) {
@@ -2450,6 +2531,108 @@ export class StructList<T extends Struct> extends TypedListBase<T> {
 
   override get(index: number): T {
     return this.list.getStructAs(index, this.ctor);
+  }
+}
+
+export class EnumList<T extends number> extends TypedListBase<T> {
+  private readonly decode: (raw: number) => T;
+
+  constructor(list: List, decode: (raw: number) => T) {
+    super(list);
+    this.decode = decode;
+  }
+
+  override get(index: number): T {
+    return this.decode(this.list.getUint16(index));
+  }
+
+  set(index: number, value: T): void {
+    this.list.setUint16(index, value);
+  }
+}
+
+export interface ListCodec<TList> {
+  readonly read: (pointer: Pointer) => TList;
+  readonly init: (pointer: Pointer, length: number) => TList;
+}
+
+export class ListList<TList> extends TypedListBase<TList> {
+  private readonly elemCodec: ListCodec<TList>;
+
+  constructor(list: List, elemCodec: ListCodec<TList>) {
+    super(list);
+    this.elemCodec = elemCodec;
+  }
+
+  override get(index: number): TList {
+    return this.elemCodec.read(this.list.getPointer(index));
+  }
+
+  init(index: number, length: number): TList {
+    return this.elemCodec.init(this.list.getPointer(index), length);
+  }
+}
+
+export class Orphan<T extends StructView> {
+  private frame: Uint8Array | undefined;
+  private readonly ctor: StructCtor<T>;
+  private consumed = false;
+
+  constructor(frame: Uint8Array | undefined, ctor: StructCtor<T>) {
+    this.frame = frame;
+    this.ctor = ctor;
+  }
+
+  get isConsumed(): boolean {
+    return this.consumed;
+  }
+
+  get(): T {
+    if (this.consumed) {
+      throw new CapnpWireError("invalid-argument", "Orphan has already been adopted.");
+    }
+    if (this.frame === undefined) {
+      return new Message().getRoot(this.ctor);
+    }
+    return Message.fromBytes(this.frame).getRoot(this.ctor);
+  }
+
+  /** @internal */
+  _adoptInto(target: Pointer): void {
+    if (this.consumed) {
+      throw new CapnpWireError("invalid-argument", "Orphan has already been adopted.");
+    }
+    this.consumed = true;
+    embedFrameAtPointer(this.frame, target);
+    this.frame = undefined;
+  }
+}
+
+export function copyStructToPointer(source: StructView, target: Pointer): void {
+  if (source._singleBitIndex !== undefined) {
+    const dst = target.initStruct(ObjectSize.fromWords(1, 0));
+    const seg = source.message._getSegment(source.segmentId);
+    const bytePos = source.byteOffset + Math.floor(source._singleBitIndex / 8);
+    const bitMask = 1 << (source._singleBitIndex & 7);
+    const bit = ((seg.bytes[bytePos] ?? 0) & bitMask) !== 0;
+    dst.setBool(0, bit);
+    return;
+  }
+  const dataWords = Math.ceil(source.dataByteLength / 8);
+  const dst = target.initStruct(ObjectSize.fromWords(dataWords, source.pointerCount));
+  if (source.dataByteLength > 0) {
+    const srcSeg = source.message._getSegment(source.segmentId);
+    const dstSeg = dst.message._getSegment(dst.segmentId);
+    dstSeg.bytes.set(srcSeg.bytes.subarray(source.byteOffset, source.byteOffset + source.dataByteLength), dst.byteOffset);
+  }
+  for (let i = 0; i < source.pointerCount; i++) {
+    const srcPtr = new Pointer(
+      source.message,
+      source.segmentId,
+      source.byteOffset + source.dataWords * 8 + i * 8,
+      source.depth,
+    );
+    copyPointer(srcPtr, dst.getPointer(i));
   }
 }
 
@@ -2708,3 +2891,439 @@ export function canonicalizeFlat(frame: Uint8Array, limits?: WireLimits): Uint8A
   canonicalizePointerInto(src.rootPointer(), dst.rootPointer());
   return dst.toFlatBytes();
 }
+
+const BASE64_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+const BASE64_LOOKUP = (() => {
+  const table = new Int16Array(128);
+  table.fill(-1);
+  for (let i = 0; i < BASE64_ALPHABET.length; i++) {
+    table[BASE64_ALPHABET.charCodeAt(i)] = i;
+  }
+  return table;
+})();
+
+export function bytesToBase64(bytes: Uint8Array): string {
+  const len = bytes.byteLength;
+  if (len === 0) return "";
+  let out = "";
+  let i = 0;
+  for (; i + 2 < len; i += 3) {
+    const b0 = bytes[i] ?? 0;
+    const b1 = bytes[i + 1] ?? 0;
+    const b2 = bytes[i + 2] ?? 0;
+    const n = (b0 << 16) | (b1 << 8) | b2;
+    out +=
+      (BASE64_ALPHABET[(n >>> 18) & 63] ?? "") +
+      (BASE64_ALPHABET[(n >>> 12) & 63] ?? "") +
+      (BASE64_ALPHABET[(n >>> 6) & 63] ?? "") +
+      (BASE64_ALPHABET[n & 63] ?? "");
+  }
+  const rem = len - i;
+  if (rem === 1) {
+    const b0 = bytes[i] ?? 0;
+    out += (BASE64_ALPHABET[(b0 >>> 2) & 63] ?? "") + (BASE64_ALPHABET[(b0 << 4) & 63] ?? "") + "==";
+  } else if (rem === 2) {
+    const b0 = bytes[i] ?? 0;
+    const b1 = bytes[i + 1] ?? 0;
+    const n = (b0 << 8) | b1;
+    out +=
+      (BASE64_ALPHABET[(n >>> 10) & 63] ?? "") +
+      (BASE64_ALPHABET[(n >>> 4) & 63] ?? "") +
+      (BASE64_ALPHABET[(n << 2) & 63] ?? "") +
+      "=";
+  }
+  return out;
+}
+
+export function base64ToBytes(encoded: string): Uint8Array {
+  const clean = encoded.replace(/\s+/g, "");
+  if (clean.length === 0) return new Uint8Array(0);
+  if (clean.length % 4 !== 0) {
+    throw new CapnpWireError("invalid-argument", "Invalid base64 string length.");
+  }
+  const padding = clean.endsWith("==") ? 2 : clean.endsWith("=") ? 1 : 0;
+  const out = new Uint8Array((clean.length / 4) * 3 - padding);
+  let outPos = 0;
+  for (let i = 0; i < clean.length; i += 4) {
+    const c0 = clean.charCodeAt(i);
+    const c1 = clean.charCodeAt(i + 1);
+    const c2 = clean.charCodeAt(i + 2);
+    const c3 = clean.charCodeAt(i + 3);
+    const v0 = c0 < 128 ? (BASE64_LOOKUP[c0] ?? -1) : -1;
+    const v1 = c1 < 128 ? (BASE64_LOOKUP[c1] ?? -1) : -1;
+    const v2 = c2 === 61 ? 0 : c2 < 128 ? (BASE64_LOOKUP[c2] ?? -1) : -1;
+    const v3 = c3 === 61 ? 0 : c3 < 128 ? (BASE64_LOOKUP[c3] ?? -1) : -1;
+    if (v0 < 0 || v1 < 0 || v2 < 0 || v3 < 0) {
+      throw new CapnpWireError("invalid-argument", "Invalid base64 character.");
+    }
+    const n = (v0 << 18) | (v1 << 12) | (v2 << 6) | v3;
+    out[outPos++] = (n >>> 16) & 0xff;
+    if (c2 !== 61) out[outPos++] = (n >>> 8) & 0xff;
+    if (c3 !== 61) out[outPos++] = n & 0xff;
+  }
+  return out;
+}
+
+export interface PointerCodec<TRead, TInit = TRead> {
+  readonly read: (pointer: Pointer) => TRead;
+  readonly write: (pointer: Pointer, value: TInit) => void;
+  readonly toJSON: (pointer: Pointer) => unknown;
+}
+
+export const pointerPointerCodec: PointerCodec<Pointer, Pointer> = {
+  read: (pointer) => pointer,
+  write: (pointer, value) => {
+    pointer.copyFrom(value);
+  },
+  toJSON: (pointer) => {
+    const frame = extractPointerFrame(pointer);
+    return frame === undefined ? null : bytesToBase64(frame);
+  },
+};
+
+export const textPointerCodec: PointerCodec<string, string> = {
+  read: (pointer) => pointer.getText(),
+  write: (pointer, value) => {
+    pointer.setText(value);
+  },
+  toJSON: (pointer) => pointer.getText(),
+};
+
+export const dataPointerCodec: PointerCodec<Uint8Array, Uint8Array> = {
+  read: (pointer) => pointer.getData(),
+  write: (pointer, value) => {
+    pointer.setData(value);
+  },
+  toJSON: (pointer) => bytesToBase64(pointer.getData()),
+};
+
+export const interfacePointerCodec: PointerCodec<number | undefined, number> = {
+  read: (pointer) => pointer.getCapabilityIndex(),
+  write: (pointer, value) => {
+    pointer.setCapabilityIndex(value);
+  },
+  toJSON: (pointer) => pointer.getCapabilityIndex() ?? null,
+};
+
+export function structPointerCodec<T extends StructView, TInit>(
+  getCtor: () => StructCtor<T>,
+  applyInit?: (target: T, value: TInit) => void,
+  toJson?: (target: T) => unknown,
+): PointerCodec<T, T | TInit> {
+  return {
+    read: (pointer) => pointer.getAs(getCtor()),
+    write: (pointer, value) => {
+      const ctor = getCtor();
+      if (value instanceof StructView) {
+        pointer.setStruct(value);
+      } else {
+        const inst = pointer.initAs(ctor);
+        if (applyInit !== undefined) {
+          applyInit(inst, value);
+        }
+      }
+    },
+    toJSON: (pointer) => {
+      if (pointer.isNull()) return null;
+      const inst = pointer.getAs(getCtor());
+      return toJson !== undefined ? toJson(inst) : null;
+    },
+  };
+}
+
+export function listPointerCodec<TList, TInit>(
+  codec: ListCodec<TList>,
+  applyInit: (pointer: Pointer, value: TInit) => void,
+  toJson: (list: TList) => unknown,
+): PointerCodec<TList, TInit> {
+  return {
+    read: (pointer) => codec.read(pointer),
+    write: (pointer, value) => {
+      applyInit(pointer, value);
+    },
+    toJSON: (pointer) => toJson(codec.read(pointer)),
+  };
+}
+
+function viewGetPointer(view: StructView, ptrIndex: number): Pointer {
+  if (ptrIndex < 0 || ptrIndex >= view.pointerCount) {
+    return new Pointer(view.message, 0, 0, view.depth, true);
+  }
+  return new Pointer(
+    view.message,
+    view.segmentId,
+    view.byteOffset + view.dataWords * 8 + ptrIndex * 8,
+    view.depth,
+    false,
+  );
+}
+
+function viewGetUint8(view: StructView, byteOffset: number, defaultValue = 0): number {
+  const raw = byteOffset >= 0 && byteOffset < view.dataByteLength
+    ? (view.message._getSegment(view.segmentId).bytes[view.byteOffset + byteOffset] ?? 0)
+    : 0;
+  return (raw ^ (defaultValue & 0xff)) & 0xff;
+}
+
+function viewSetUint8(view: StructView, byteOffset: number, value: number, defaultValue = 0): void {
+  if (byteOffset < 0 || byteOffset >= view.dataByteLength) {
+    throw new CapnpWireError("out-of-bounds", `Uint8 offset ${byteOffset} out of struct data bounds.`);
+  }
+  view.message._getSegment(view.segmentId).bytes[view.byteOffset + byteOffset] = (value ^ defaultValue) & 0xff;
+}
+
+function viewGetUint16(view: StructView, byteOffset: number, defaultValue = 0): number {
+  const raw = byteOffset >= 0 && byteOffset + 2 <= view.dataByteLength
+    ? view.message._getSegment(view.segmentId).view.getUint16(view.byteOffset + byteOffset, true)
+    : 0;
+  return (raw ^ (defaultValue & 0xffff)) & 0xffff;
+}
+
+function viewSetUint16(view: StructView, byteOffset: number, value: number, defaultValue = 0): void {
+  if (byteOffset < 0 || byteOffset + 2 > view.dataByteLength) {
+    throw new CapnpWireError("out-of-bounds", `Uint16 offset ${byteOffset} out of struct data bounds.`);
+  }
+  view.message._getSegment(view.segmentId).view.setUint16(
+    view.byteOffset + byteOffset,
+    (value ^ defaultValue) & 0xffff,
+    true,
+  );
+}
+
+function viewGetUint32(view: StructView, byteOffset: number, defaultValue = 0): number {
+  const raw = byteOffset >= 0 && byteOffset + 4 <= view.dataByteLength
+    ? view.message._getSegment(view.segmentId).view.getUint32(view.byteOffset + byteOffset, true)
+    : 0;
+  return (raw ^ (defaultValue >>> 0)) >>> 0;
+}
+
+function viewSetUint32(view: StructView, byteOffset: number, value: number, defaultValue = 0): void {
+  if (byteOffset < 0 || byteOffset + 4 > view.dataByteLength) {
+    throw new CapnpWireError("out-of-bounds", `Uint32 offset ${byteOffset} out of struct data bounds.`);
+  }
+  view.message._getSegment(view.segmentId).view.setUint32(
+    view.byteOffset + byteOffset,
+    ((value >>> 0) ^ (defaultValue >>> 0)) >>> 0,
+    true,
+  );
+}
+
+function viewGetUint64(view: StructView, byteOffset: number, defaultValue = 0n): bigint {
+  const raw = byteOffset >= 0 && byteOffset + 8 <= view.dataByteLength
+    ? view.message._getSegment(view.segmentId).view.getBigUint64(view.byteOffset + byteOffset, true)
+    : 0n;
+  return BigInt.asUintN(64, raw ^ BigInt.asUintN(64, defaultValue));
+}
+
+function viewSetUint64(view: StructView, byteOffset: number, value: bigint, defaultValue = 0n): void {
+  if (byteOffset < 0 || byteOffset + 8 > view.dataByteLength) {
+    throw new CapnpWireError("out-of-bounds", `Uint64 offset ${byteOffset} out of struct data bounds.`);
+  }
+  view.message._getSegment(view.segmentId).view.setBigUint64(
+    view.byteOffset + byteOffset,
+    BigInt.asUintN(64, BigInt.asUintN(64, value) ^ BigInt.asUintN(64, defaultValue)),
+    true,
+  );
+}
+
+export const wire = {
+  toBigInt(value: bigint | number): bigint {
+    return typeof value === "bigint" ? value : BigInt(value);
+  },
+
+  getBool(view: StructView, bitOffset: number, defaultValue = false): boolean {
+    if (view._singleBitIndex !== undefined) {
+      if (bitOffset !== 0) return defaultValue;
+      const seg = view.message._getSegment(view.segmentId);
+      const bytePos = view.byteOffset + Math.floor(view._singleBitIndex / 8);
+      const bitMask = 1 << (view._singleBitIndex & 7);
+      const raw = ((seg.bytes[bytePos] ?? 0) & bitMask) !== 0;
+      return raw !== defaultValue;
+    }
+    const byteIndex = Math.floor(bitOffset / 8);
+    if (byteIndex >= view.dataByteLength) return defaultValue;
+    const seg = view.message._getSegment(view.segmentId);
+    const bitMask = 1 << (bitOffset & 7);
+    const raw = ((seg.bytes[view.byteOffset + byteIndex] ?? 0) & bitMask) !== 0;
+    return raw !== defaultValue;
+  },
+
+  setBool(view: StructView, bitOffset: number, value: boolean, defaultValue = false): void {
+    const stored = value !== defaultValue;
+    if (view._singleBitIndex !== undefined) {
+      if (bitOffset !== 0) {
+        throw new CapnpWireError("out-of-bounds", `Bool bit offset ${bitOffset} out of bounds for 1-bit struct.`);
+      }
+      const seg = view.message._getSegment(view.segmentId);
+      const bytePos = view.byteOffset + Math.floor(view._singleBitIndex / 8);
+      const bitMask = 1 << (view._singleBitIndex & 7);
+      const cur = seg.bytes[bytePos] ?? 0;
+      seg.bytes[bytePos] = stored ? cur | bitMask : cur & (~bitMask & 0xff);
+      return;
+    }
+    const byteIndex = Math.floor(bitOffset / 8);
+    if (byteIndex < 0 || byteIndex >= view.dataByteLength) {
+      throw new CapnpWireError("out-of-bounds", `Bool bit offset ${bitOffset} out of struct data bounds.`);
+    }
+    const seg = view.message._getSegment(view.segmentId);
+    const pos = view.byteOffset + byteIndex;
+    const bitMask = 1 << (bitOffset & 7);
+    const cur = seg.bytes[pos] ?? 0;
+    seg.bytes[pos] = stored ? cur | bitMask : cur & (~bitMask & 0xff);
+  },
+
+  getUint8: viewGetUint8,
+  setUint8: viewSetUint8,
+
+  getInt8(view: StructView, byteOffset: number, defaultValue = 0): number {
+    const u = viewGetUint8(view, byteOffset, defaultValue & 0xff);
+    return u >= 128 ? u - 256 : u;
+  },
+
+  setInt8(view: StructView, byteOffset: number, value: number, defaultValue = 0): void {
+    viewSetUint8(view, byteOffset, value & 0xff, defaultValue & 0xff);
+  },
+
+  getUint16: viewGetUint16,
+  setUint16: viewSetUint16,
+
+  getInt16(view: StructView, byteOffset: number, defaultValue = 0): number {
+    const u = viewGetUint16(view, byteOffset, defaultValue & 0xffff);
+    return u >= 0x8000 ? u - 0x10000 : u;
+  },
+
+  setInt16(view: StructView, byteOffset: number, value: number, defaultValue = 0): void {
+    viewSetUint16(view, byteOffset, value & 0xffff, defaultValue & 0xffff);
+  },
+
+  getEnum: viewGetUint16,
+  setEnum: viewSetUint16,
+
+  getUint32: viewGetUint32,
+  setUint32: viewSetUint32,
+
+  getInt32(view: StructView, byteOffset: number, defaultValue = 0): number {
+    const raw = byteOffset >= 0 && byteOffset + 4 <= view.dataByteLength
+      ? view.message._getSegment(view.segmentId).view.getInt32(view.byteOffset + byteOffset, true)
+      : 0;
+    return (raw ^ (defaultValue | 0)) | 0;
+  },
+
+  setInt32(view: StructView, byteOffset: number, value: number, defaultValue = 0): void {
+    if (byteOffset < 0 || byteOffset + 4 > view.dataByteLength) {
+      throw new CapnpWireError("out-of-bounds", `Int32 offset ${byteOffset} out of struct data bounds.`);
+    }
+    view.message._getSegment(view.segmentId).view.setInt32(
+      view.byteOffset + byteOffset,
+      ((value | 0) ^ (defaultValue | 0)) | 0,
+      true,
+    );
+  },
+
+  getUint64: viewGetUint64,
+  setUint64: viewSetUint64,
+
+  getInt64(view: StructView, byteOffset: number, defaultValue = 0n): bigint {
+    return BigInt.asIntN(64, viewGetUint64(view, byteOffset, BigInt.asUintN(64, defaultValue)));
+  },
+
+  setInt64(view: StructView, byteOffset: number, value: bigint, defaultValue = 0n): void {
+    viewSetUint64(view, byteOffset, BigInt.asUintN(64, value), BigInt.asUintN(64, defaultValue));
+  },
+
+  getFloat32(view: StructView, byteOffset: number, defaultValue = 0): number {
+    return bitsToFloat32(viewGetUint32(view, byteOffset, float32ToBits(defaultValue)));
+  },
+
+  setFloat32(view: StructView, byteOffset: number, value: number, defaultValue = 0): void {
+    viewSetUint32(view, byteOffset, float32ToBits(value), float32ToBits(defaultValue));
+  },
+
+  getFloat64(view: StructView, byteOffset: number, defaultValue = 0): number {
+    return bitsToFloat64(viewGetUint64(view, byteOffset, float64ToBits(defaultValue)));
+  },
+
+  setFloat64(view: StructView, byteOffset: number, value: number, defaultValue = 0): void {
+    viewSetUint64(view, byteOffset, float64ToBits(value), float64ToBits(defaultValue));
+  },
+
+  getPointer: viewGetPointer,
+
+  hasPointer(view: StructView, ptrIndex: number): boolean {
+    if (ptrIndex < 0 || ptrIndex >= view.pointerCount) return false;
+    return !viewGetPointer(view, ptrIndex).isNull();
+  },
+
+  getText(view: StructView, ptrIndex: number, defaultValue = ""): string {
+    return viewGetPointer(view, ptrIndex).getText(defaultValue);
+  },
+
+  setText(view: StructView, ptrIndex: number, value: string): void {
+    viewGetPointer(view, ptrIndex).setText(value);
+  },
+
+  getData(view: StructView, ptrIndex: number, defaultValue?: Uint8Array): Uint8Array {
+    return viewGetPointer(view, ptrIndex).getData(defaultValue);
+  },
+
+  setData(view: StructView, ptrIndex: number, value: Uint8Array): void {
+    viewGetPointer(view, ptrIndex).setData(value);
+  },
+
+  initData(view: StructView, ptrIndex: number, byteLength: number): Uint8Array {
+    return viewGetPointer(view, ptrIndex).initData(byteLength);
+  },
+
+  getStructAs<T extends StructView>(view: StructView, ptrIndex: number, ctor: StructCtor<T>, defaultFrame?: Uint8Array): T {
+    const ptr = viewGetPointer(view, ptrIndex);
+    if (ptr.isNull() && defaultFrame !== undefined) {
+      return Message.fromBytes(defaultFrame).getRoot(ctor);
+    }
+    return ptr.getAs(ctor);
+  },
+
+  initStructAs<T extends StructView>(view: StructView, ptrIndex: number, ctor: StructCtor<T>): T {
+    return viewGetPointer(view, ptrIndex).initAs(ctor);
+  },
+
+  setStruct(view: StructView, ptrIndex: number, source: StructView): void {
+    viewGetPointer(view, ptrIndex).setStruct(source);
+  },
+
+  adoptStruct<T extends StructView>(view: StructView, ptrIndex: number, orphan: Orphan<T>): void {
+    viewGetPointer(view, ptrIndex).adoptStruct(orphan);
+  },
+
+  disownStructAs<T extends StructView>(view: StructView, ptrIndex: number, ctor: StructCtor<T>): Orphan<T> {
+    return viewGetPointer(view, ptrIndex).disownStructAs(ctor);
+  },
+
+  getGroup<T extends StructView>(view: StructView, ctor: StructCtor<T>): T {
+    return new ctor(
+      view.message,
+      view.segmentId,
+      view.byteOffset,
+      view.dataByteLength,
+      view.pointerCount,
+      view.depth,
+      view._singleBitIndex,
+    );
+  },
+
+  getCapabilityIndex(view: StructView, ptrIndex: number): number | undefined {
+    return viewGetPointer(view, ptrIndex).getCapabilityIndex();
+  },
+
+  setCapabilityIndex(view: StructView, ptrIndex: number, capIndex: number): void {
+    viewGetPointer(view, ptrIndex).setCapabilityIndex(capIndex);
+  },
+
+  getDefaultPointer(view: StructView, ptrIndex: number, defaultFrame?: Uint8Array): Pointer {
+    const ptr = viewGetPointer(view, ptrIndex);
+    if (ptr.isNull() && defaultFrame !== undefined) {
+      return Message.fromBytes(defaultFrame).rootPointer();
+    }
+    return ptr;
+  },
+} as const;

@@ -28,6 +28,10 @@
     "LICENSE",
     "README.md"
   ],
+  "bin": {
+    "capnpc-ts": "./dist/cli.js",
+    "capnp-typescript": "./dist/cli.js"
+  },
   "exports": {
     ".": "./src/index.ts",
     "./framing": "./src/framing.ts",
@@ -36,7 +40,9 @@
     "./wire": "./src/wire.ts",
     "./schema": "./src/schema.ts",
     "./rpc-schema": "./src/rpc-schema.ts",
-    "./persistent": "./src/persistent.ts"
+    "./rpc-types": "./src/rpc-types.ts",
+    "./persistent": "./src/persistent.ts",
+    "./compiler": "./src/compiler.ts"
   },
   "publishConfig": {
     "access": "public",
@@ -69,9 +75,17 @@
         "types": "./dist/rpc-schema.d.ts",
         "import": "./dist/rpc-schema.js"
       },
+      "./rpc-types": {
+        "types": "./dist/rpc-types.d.ts",
+        "import": "./dist/rpc-types.js"
+      },
       "./persistent": {
         "types": "./dist/persistent.d.ts",
         "import": "./dist/persistent.js"
+      },
+      "./compiler": {
+        "types": "./dist/compiler.d.ts",
+        "import": "./dist/compiler.js"
       }
     }
   },
