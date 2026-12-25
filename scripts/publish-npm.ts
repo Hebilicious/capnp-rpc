@@ -59,7 +59,7 @@ if (isPublished()) {
   process.exit(0);
 }
 
-const destination = mkdtempSync(path.join(tmpdir(), "capnp-rpc-publish-"));
+const destination = mkdtempSync(path.join(tmpdir(), "capnp-typescript-publish-"));
 try {
   const packOut = execFileSync("pnpm", ["pack", "--pack-destination", destination], {
     cwd: root,

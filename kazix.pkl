@@ -3,8 +3,8 @@ amends "package://pkg.pkl-lang.org/github.com/Hebilicious/kazix/kazix@0.6.7#/Kaz
 base = "origin/main"
 
 packages {
-  ["capnp-rpc"] {
-    displayName = "capnp-rpc"
+  ["capnp-typescript"] {
+    displayName = "capnp-typescript"
     paths {
       "package.json"
       "src/**"
@@ -48,7 +48,7 @@ packages {
 }
 
 release {
-  `package` = "capnp-rpc"
+  `package` = "capnp-typescript"
   mode = "deterministic"
   source = "notes-or-commits"
   tag = "v{version}"

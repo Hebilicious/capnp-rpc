@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { packCapnpFrame } from "capnp-rpc";
+import { packCapnpFrame } from "capnp-typescript";
 import { captureOpenAlbumFrame, probeCorruptedFrame } from "../wire.ts";
 import type { CorruptFrameOutcome } from "../wire.ts";
 

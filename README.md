@@ -1,36 +1,36 @@
 <p align="center">
-  <a href="https://capnp-rpc.hebilicious.workers.dev">
-    <img src="site/art/banner.svg" alt="capnp-rpc: Pure TypeScript Level 1 Cap'n Proto RPC runtime with 1-RTT promise pipelining." width="100%">
+  <a href="https://capnp-typescript.hebilicious.workers.dev">
+    <img src="site/art/banner.svg" alt="capnp-typescript: Pure TypeScript Level 1 Cap'n Proto RPC runtime with 1-RTT promise pipelining." width="100%">
   </a>
 </p>
 
 <p align="center">
-  <a href="https://capnp-rpc.hebilicious.workers.dev"><img alt="Documentation" src="https://img.shields.io/badge/docs-capnp--rpc-0ea5e9?labelColor=080b12"></a>
-  <a href="https://github.com/Hebilicious/capnp-rpc/actions/workflows/ci.yml"><img alt="CI status" src="https://img.shields.io/github/actions/workflow/status/Hebilicious/capnp-rpc/ci.yml?branch=main&label=CI&labelColor=080b12"></a>
-  <a href="https://www.npmjs.com/package/capnp-rpc"><img alt="npm version" src="https://img.shields.io/npm/v/capnp-rpc?color=0ea5e9&labelColor=080b12"></a>
-  <a href="https://capnp-rpc.hebilicious.workers.dev/docs/#package-entries"><img alt="Browser and Node ESM" src="https://img.shields.io/badge/runtime-Browser%20%2B%20Node%20ESM-0ea5e9?labelColor=080b12"></a>
-  <a href="https://capnp-rpc.hebilicious.workers.dev/docs/#reference-interop"><img alt="Tested against C++ capnp" src="https://img.shields.io/badge/interop-C%2B%2B%20capnp-0ea5e9?labelColor=080b12"></a>
-  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/Hebilicious/capnp-rpc?color=0ea5e9&labelColor=080b12"></a>
+  <a href="https://capnp-typescript.hebilicious.workers.dev"><img alt="Documentation" src="https://img.shields.io/badge/docs-capnp--typescript-0ea5e9?labelColor=080b12"></a>
+  <a href="https://github.com/Hebilicious/capnp-typescript/actions/workflows/ci.yml"><img alt="CI status" src="https://img.shields.io/github/actions/workflow/status/Hebilicious/capnp-typescript/ci.yml?branch=main&label=CI&labelColor=080b12"></a>
+  <a href="https://www.npmjs.com/package/capnp-typescript"><img alt="npm version" src="https://img.shields.io/npm/v/capnp-typescript?color=0ea5e9&labelColor=080b12"></a>
+  <a href="https://capnp-typescript.hebilicious.workers.dev/docs/#package-entries"><img alt="Browser and Node ESM" src="https://img.shields.io/badge/runtime-Browser%20%2B%20Node%20ESM-0ea5e9?labelColor=080b12"></a>
+  <a href="https://capnp-typescript.hebilicious.workers.dev/docs/#reference-interop"><img alt="Tested against C++ capnp" src="https://img.shields.io/badge/interop-C%2B%2B%20capnp-0ea5e9?labelColor=080b12"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/Hebilicious/capnp-typescript?color=0ea5e9&labelColor=080b12"></a>
 </p>
 
-# capnp-rpc
+# capnp-typescript
 
-Pure TypeScript Level 1 two-party Cap'n Proto RPC runtime and stream/WebSocket framing built on [`capnp-es`](https://github.com/unjs/capnp-es). Read the [documentation and interactive demo](https://capnp-rpc.hebilicious.workers.dev) to get started.
+Pure TypeScript Level 1 two-party Cap'n Proto RPC runtime and stream/WebSocket framing built on [`capnp-es`](https://github.com/unjs/capnp-es). Read the [documentation and interactive demo](https://capnp-typescript.hebilicious.workers.dev) to get started.
 
 ## Entries
 
-- **`capnp-rpc`** (`.`): re-exports framing and RPC. Pure ESM, `"sideEffects": false`, zero Node.js built-ins — runs in browsers, Cloudflare Workers, Deno, Bun, and Node.js.
-- **`capnp-rpc/framing`**: unpacked and packed Cap'n Proto stream framing (`StreamFrameDecoder`, `PackedStreamFrameDecoder`, `packCapnpFrame`, `unpackCapnpFrame`, `inspectCapnpFrameLength`, `decodeCapnpMessage`), browser/WHATWG `WebSocket` transport (`webSocketCapnpTransport`), and in-memory transport pairs (`memoryCapnpTransportPair`).
-- **`capnp-rpc/rpc`**: Level 1 two-party `rpc.capnp` connection (`RpcConnection`) with 1-RTT multi-hop promise pipelining, capability tables, cancellation, and `Disembargo` loopback support.
-- **`capnp-rpc/node`**: Node.js `Duplex` stream adapter (`streamCapnpTransport`, supporting unpacked, packed, and custom `StreamFraming` codecs) and structural `ws` WebSocket adapter (`nodeWebSocketCapnpTransport`).
+- **`capnp-typescript`** (`.`): re-exports framing and RPC. Pure ESM, `"sideEffects": false`, zero Node.js built-ins — runs in browsers, Cloudflare Workers, Deno, Bun, and Node.js.
+- **`capnp-typescript/framing`**: unpacked and packed Cap'n Proto stream framing (`StreamFrameDecoder`, `PackedStreamFrameDecoder`, `packCapnpFrame`, `unpackCapnpFrame`, `inspectCapnpFrameLength`, `decodeCapnpMessage`), browser/WHATWG `WebSocket` transport (`webSocketCapnpTransport`), and in-memory transport pairs (`memoryCapnpTransportPair`).
+- **`capnp-typescript/rpc`**: Level 1 two-party `rpc.capnp` connection (`RpcConnection`) with 1-RTT multi-hop promise pipelining, capability tables, cancellation, and `Disembargo` loopback support.
+- **`capnp-typescript/node`**: Node.js `Duplex` stream adapter (`streamCapnpTransport`, supporting unpacked, packed, and custom `StreamFraming` codecs) and structural `ws` WebSocket adapter (`nodeWebSocketCapnpTransport`).
 
 ## Install
 
 ```sh
-pnpm add capnp-rpc capnp-es
+pnpm add capnp-typescript capnp-es
 ```
 
-If you use `nodeWebSocketCapnpTransport` from `capnp-rpc/node`, also install `ws`:
+If you use `nodeWebSocketCapnpTransport` from `capnp-typescript/node`, also install `ws`:
 
 ```sh
 pnpm add ws
@@ -48,8 +48,8 @@ import {
   memoryCapnpTransportPair,
   readRootStruct,
   writeInterfaceField,
-} from "capnp-rpc";
-import type { RpcCapability } from "capnp-rpc";
+} from "capnp-typescript";
+import type { RpcCapability } from "capnp-typescript";
 
 const IFACE_FACTORY = 0x1111222233334444n;
 const IFACE_WORKER = 0x5555666677778888n;
@@ -104,8 +104,8 @@ server.close();
 
 ```ts
 import net from "node:net";
-import { RpcConnection } from "capnp-rpc";
-import { streamCapnpTransport } from "capnp-rpc/node";
+import { RpcConnection } from "capnp-typescript";
+import { streamCapnpTransport } from "capnp-typescript/node";
 
 const socket = net.createConnection({ host: "127.0.0.1", port: 9000 });
 const conn = new RpcConnection(streamCapnpTransport(socket, undefined, true));
@@ -113,7 +113,7 @@ const conn = new RpcConnection(streamCapnpTransport(socket, undefined, true));
 
 ## RPC Scope & Resource Limits
 
-`capnp-rpc` implements **Cap'n Proto RPC Level 1** (two-party):
+`capnp-typescript` implements **Cap'n Proto RPC Level 1** (two-party):
 
 - Supported: `Bootstrap`, `Call`, `Return`, `Finish` (including early cancellation and capability release), `Resolve` (`senderHosted`, `senderPromise` chains, `receiverHosted`, `receiverAnswer`), `Release`, `Disembargo` (`senderLoopback` / `receiverLoopback`), `Abort`, `Unimplemented` echoing for unknown message tags, multi-hop 1-RTT promise pipelining, and capability reference counting.
 - Out of scope (Level 3+): three-party handoffs (`Provide` / `Accept` / `Join` / `ThirdPartyCapId` vine resolution) and persistence (`Save` / `Restore`).

@@ -1,28 +1,28 @@
 ---
 title: "Documentation"
-description: "Install capnp-rpc, wire up browser WebSocket or Node.js stream transports, use 1-RTT promise pipelining, and configure resource limits."
+description: "Install capnp-typescript, wire up browser WebSocket or Node.js stream transports, use 1-RTT promise pipelining, and configure resource limits."
 ---
 
 # Documentation
 
-`capnp-rpc` (`v%CAPNP_RPC_VERSION%`) is a pure TypeScript Level 1 two-party Cap'n Proto RPC runtime and framing library built on [`capnp-es`](https://github.com/unjs/capnp-es).
+`capnp-typescript` (`v%CAPNP_TYPESCRIPT_VERSION%`) is a pure TypeScript Level 1 two-party Cap'n Proto RPC runtime and framing library built on [`capnp-es`](https://github.com/unjs/capnp-es).
 
 ## Install
 
 ```sh
-pnpm add capnp-rpc capnp-es
+pnpm add capnp-typescript capnp-es
 ```
 
-`capnp-rpc` is pure ESM with `"sideEffects": false` and zero Node.js built-ins in its core entries. If you use `nodeWebSocketCapnpTransport` from `capnp-rpc/node` with `ws`, install `ws` alongside it.
+`capnp-typescript` is pure ESM with `"sideEffects": false` and zero Node.js built-ins in its core entries. If you use `nodeWebSocketCapnpTransport` from `capnp-typescript/node` with `ws`, install `ws` alongside it.
 
 ## Package entries
 
 | Entry | Runtime | Contents |
 | --- | --- | --- |
-| `capnp-rpc` | Browser, Workers, Deno, Bun, Node.js | Re-exports framing and RPC |
-| `capnp-rpc/framing` | Browser, Workers, Deno, Bun, Node.js | `StreamFrameDecoder`, `PackedStreamFrameDecoder`, `packCapnpFrame`, `unpackCapnpFrame`, `inspectCapnpFrameLength`, `decodeCapnpMessage`, `webSocketCapnpTransport`, `memoryCapnpTransportPair` |
-| `capnp-rpc/rpc` | Browser, Workers, Deno, Bun, Node.js | `RpcConnection`, `RpcExceptionError`, struct/interface pointer helpers |
-| `capnp-rpc/node` | Node.js `>=22` | `streamCapnpTransport` (`Duplex` streams, packed or custom framing), `nodeWebSocketCapnpTransport` (`ws` structural adapter) |
+| `capnp-typescript` | Browser, Workers, Deno, Bun, Node.js | Re-exports framing and RPC |
+| `capnp-typescript/framing` | Browser, Workers, Deno, Bun, Node.js | `StreamFrameDecoder`, `PackedStreamFrameDecoder`, `packCapnpFrame`, `unpackCapnpFrame`, `inspectCapnpFrameLength`, `decodeCapnpMessage`, `webSocketCapnpTransport`, `memoryCapnpTransportPair` |
+| `capnp-typescript/rpc` | Browser, Workers, Deno, Bun, Node.js | `RpcConnection`, `RpcExceptionError`, struct/interface pointer helpers |
+| `capnp-typescript/node` | Node.js `>=22` | `streamCapnpTransport` (`Duplex` streams, packed or custom framing), `nodeWebSocketCapnpTransport` (`ws` structural adapter) |
 
 ## Promise pipelining
 
@@ -36,8 +36,8 @@ import {
   memoryCapnpTransportPair,
   readRootStruct,
   writeInterfaceField,
-} from "capnp-rpc";
-import type { RpcCapability } from "capnp-rpc";
+} from "capnp-typescript";
+import type { RpcCapability } from "capnp-typescript";
 
 const IFACE_FACTORY = 0x1111222233334444n;
 const IFACE_WORKER = 0x5555666677778888n;
@@ -93,7 +93,7 @@ server.close();
 ### Browser or Workers WebSocket
 
 ```ts
-import { RpcConnection, webSocketCapnpTransport } from "capnp-rpc";
+import { RpcConnection, webSocketCapnpTransport } from "capnp-typescript";
 
 const socket = new WebSocket("wss://example.com/capnp");
 const conn = new RpcConnection(webSocketCapnpTransport(socket, undefined, undefined, true));
@@ -105,8 +105,8 @@ const conn = new RpcConnection(webSocketCapnpTransport(socket, undefined, undefi
 
 ```ts
 import net from "node:net";
-import { RpcConnection } from "capnp-rpc";
-import { streamCapnpTransport } from "capnp-rpc/node";
+import { RpcConnection } from "capnp-typescript";
+import { streamCapnpTransport } from "capnp-typescript/node";
 
 const socket = net.createConnection({ host: "127.0.0.1", port: 9000 });
 const conn = new RpcConnection(streamCapnpTransport(socket, undefined, true));
@@ -118,8 +118,8 @@ Pass a custom `StreamFraming` object (`{ inspect, encode, decode }`) as the thir
 
 ```ts
 import { WebSocketServer } from "ws";
-import { RpcConnection } from "capnp-rpc";
-import { nodeWebSocketCapnpTransport } from "capnp-rpc/node";
+import { RpcConnection } from "capnp-typescript";
+import { nodeWebSocketCapnpTransport } from "capnp-typescript/node";
 
 const wss = new WebSocketServer({ port: 9001 });
 wss.on("connection", (ws) => {

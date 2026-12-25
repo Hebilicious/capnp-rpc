@@ -7,11 +7,11 @@ const page = usePage();
 <template>
   <a class="skip" href="#content">Skip to content</a>
   <header class="header">
-    <a class="brand" href="/"><img src="/favicon.svg" alt="" width="28" height="28">capnp-rpc</a>
+    <a class="brand" href="/"><img src="/favicon.svg" alt="" width="28" height="28">capnp-typescript</a>
     <nav class="nav" aria-label="Primary">
       <a class="nav-link" href="/docs/" :aria-current="page.path === '/docs/' ? 'page' : undefined">Docs</a>
-      <a class="nav-link" href="https://www.npmjs.com/package/capnp-rpc">npm</a>
-      <a class="nav-link" href="https://github.com/Hebilicious/capnp-rpc">GitHub</a>
+      <a class="nav-link" href="https://www.npmjs.com/package/capnp-typescript">npm</a>
+      <a class="nav-link" href="https://github.com/Hebilicious/capnp-typescript">GitHub</a>
     </nav>
   </header>
   <div class="body" :data-home="page.path === '/' ? '' : undefined">
@@ -24,7 +24,7 @@ const page = usePage();
     </main>
   </div>
   <footer class="footer">
-    <a href="https://github.com/Hebilicious/capnp-rpc/blob/main/LICENSE">MIT license</a>
+    <a href="https://github.com/Hebilicious/capnp-typescript/blob/main/LICENSE">MIT license</a>
     <a href="https://capnproto.org">Cap'n Proto</a>
     <a href="https://github.com/unjs/capnp-es">capnp-es</a>
     <a href="https://github.com/Hebilicious/capnp-blood">capnp-blood</a>

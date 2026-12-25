@@ -6,7 +6,7 @@ import "./site.css";
 
 export default defineSite({
   layout: Layout,
-  title: (page) => (page.path === "/" ? page.title : `${page.title} | capnp-rpc`),
+  title: (page) => (page.path === "/" ? page.title : `${page.title} | capnp-typescript`),
   head: (page) => [{ tag: "meta", attrs: { name: "description", content: page.description ?? "" } }],
   enhance: () => {
     if (typeof document === "undefined") return;

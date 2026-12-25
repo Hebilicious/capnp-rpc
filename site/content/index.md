@@ -1,5 +1,5 @@
 ---
-title: "capnp-rpc: Cap'n Proto RPC for TypeScript"
+title: "capnp-typescript: Cap'n Proto RPC for TypeScript"
 description: "Pure TypeScript Level 1 two-party Cap'n Proto RPC runtime and stream/WebSocket framing built on capnp-es. Runs in browsers, Workers, Deno, Bun, and Node.js."
 ---
 
@@ -17,7 +17,7 @@ import PipelineDemo from "../src/components/PipelineDemo.vue";
 </p>
 
 <div class="cta-row">
-  <code class="cta-install">pnpm add capnp-rpc capnp-es</code>
+  <code class="cta-install">pnpm add capnp-typescript capnp-es</code>
   <a class="cta-docs" href="/docs/">Read the docs →</a>
 </div>
 
@@ -29,7 +29,7 @@ import PipelineDemo from "../src/components/PipelineDemo.vue";
 
 ## Use an answer before it arrives
 
-Both lanes above run the real `capnp-rpc` runtime right in your browser. The sequential lane waits for every round trip. The pipelined lane sends `Bootstrap`, `openAlbum`, and `readPhoto` in a single burst — `album` stands for a capability the server has not returned yet.
+Both lanes above run the real `capnp-typescript` runtime right in your browser. The sequential lane waits for every round trip. The pipelined lane sends `Bootstrap`, `openAlbum`, and `readPhoto` in a single burst — `album` stands for a capability the server has not returned yet.
 
 ```ts mark=pipeline
 const gallery = client.bootstrap();
@@ -48,7 +48,7 @@ const photoRes = await photoCall.promise;
 
 ## Break a wire frame
 
-Networks corrupt bytes and untrusted peers send malformed headers or packed bombs. Click any byte of the live `openAlbum` `Call` frame below, toggle packed framing, inject a segment-count bomb, or truncate the tail to see `capnp-rpc` reject bad frames before allocating oversized buffers.
+Networks corrupt bytes and untrusted peers send malformed headers or packed bombs. Click any byte of the live `openAlbum` `Call` frame below, toggle packed framing, inject a segment-count bomb, or truncate the tail to see `capnp-typescript` reject bad frames before allocating oversized buffers.
 
 <Breaker />
 

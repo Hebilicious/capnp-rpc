@@ -1,9 +1,9 @@
 $schema: "https://moonrepo.dev/schemas/workspace.json"
 
-defaultProject: "capnp-rpc"
+defaultProject: "capnp-typescript"
 
 projects:
-  capnp-rpc: "."
+  capnp-typescript: "."
   site: "site"
 
 vcs:
