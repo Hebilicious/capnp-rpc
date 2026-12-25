@@ -30,7 +30,7 @@ jobs:
             printf 'deb http://archive.ubuntu.com/ubuntu %s main universe\n' "$codename" | sudo tee /etc/apt/sources.list.d/ubuntu-universe-fallback.list > /dev/null
             sudo apt-get update
           fi
-          sudo apt-get install -y --no-install-recommends capnproto
+          sudo apt-get install -y --no-install-recommends capnproto libcapnp-dev
 
       - name: Read moon version from .prototools
         id: moon-version

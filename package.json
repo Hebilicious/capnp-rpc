@@ -32,7 +32,11 @@
     ".": "./src/index.ts",
     "./framing": "./src/framing.ts",
     "./rpc": "./src/rpc.ts",
-    "./node": "./src/node.ts"
+    "./node": "./src/node.ts",
+    "./wire": "./src/wire.ts",
+    "./schema": "./src/schema.ts",
+    "./rpc-schema": "./src/rpc-schema.ts",
+    "./persistent": "./src/persistent.ts"
   },
   "publishConfig": {
     "access": "public",
@@ -52,6 +56,22 @@
       "./node": {
         "types": "./dist/node.d.ts",
         "import": "./dist/node.js"
+      },
+      "./wire": {
+        "types": "./dist/wire.d.ts",
+        "import": "./dist/wire.js"
+      },
+      "./schema": {
+        "types": "./dist/schema.d.ts",
+        "import": "./dist/schema.js"
+      },
+      "./rpc-schema": {
+        "types": "./dist/rpc-schema.d.ts",
+        "import": "./dist/rpc-schema.js"
+      },
+      "./persistent": {
+        "types": "./dist/persistent.d.ts",
+        "import": "./dist/persistent.js"
       }
     }
   },
