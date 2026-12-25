@@ -13,7 +13,24 @@ const pkgName = typeof rawManifest === "object"
   ? rawManifest.name
   : "capnp-typescript";
 
-for (const entry of ["dist/index.js", "dist/framing.js", "dist/rpc.js"]) {
+const browserEntries = [
+  "dist/index.js",
+  "dist/framing.js",
+  "dist/rpc.js",
+  "dist/wire.js",
+  "dist/schema.js",
+  "dist/rpc-schema.js",
+  "dist/persistent.js",
+] as const;
+
+const zeroDepEntries = new Set<string>([
+  "dist/wire.js",
+  "dist/schema.js",
+  "dist/rpc-schema.js",
+  "dist/persistent.js",
+]);
+
+for (const entry of browserEntries) {
   const result = await build({
     entryPoints: [path.join(root, entry)],
     bundle: true,
@@ -25,6 +42,9 @@ for (const entry of ["dist/index.js", "dist/framing.js", "dist/rpc.js"]) {
   for (const input of Object.keys(result.metafile.inputs)) {
     if (input.startsWith("node:") || input.includes("/ws/")) {
       throw new Error(`Browser entry ${entry} unexpectedly bundled ${input}`);
+    }
+    if (zeroDepEntries.has(entry) && input.includes("capnp-es")) {
+      throw new Error(`Zero-dep entry ${entry} unexpectedly bundled ${input}`);
     }
   }
 }
@@ -74,6 +94,10 @@ try {
       'import { StreamFrameDecoder } from "capnp-typescript/framing";',
       'import type { RpcCapability } from "capnp-typescript/rpc";',
       'import { streamCapnpTransport } from "capnp-typescript/node";',
+      'import { Message as WireMessage, ObjectSize as WireObjectSize, canonicalizeFrame } from "capnp-typescript/wire";',
+      'import { encodeCodeGeneratorRequest, decodeCodeGeneratorRequest } from "capnp-typescript/schema";',
+      'import { encodeRpcMessage, decodeRpcMessage } from "capnp-typescript/rpc-schema";',
+      'import { PERSISTENT_INTERFACE_ID, encodeSaveResults, decodeSaveResults } from "capnp-typescript/persistent";',
       "",
       "const [a, b] = memoryCapnpTransportPair();",
       "const cap: RpcCapability = {",
@@ -109,6 +133,19 @@ try {
       "const frame = encodeCapnpFrame(m);",
       "assert.deepEqual(unpackCapnpFrame(packCapnpFrame(frame)), frame);",
       "assert.equal(decoder.push(frame).length, 1);",
+      "const wm = new WireMessage();",
+      "const ws = wm.initRootStruct(WireObjectSize.fromWords(1, 1));",
+      "ws.setUint32(0, 42);",
+      'ws.setText(0, "zero-dep");',
+      "const canon = canonicalizeFrame(wm.toBytes());",
+      'assert.equal(WireMessage.fromBytes(canon).getRootStruct().getText(0), "zero-dep");',
+      "const cgr = decodeCodeGeneratorRequest(encodeCodeGeneratorRequest({ capnpVersion: { major: 1, minor: 5, micro: 0 }, nodes: [], sourceInfo: [], requestedFiles: [] }));",
+      "assert.equal(cgr.capnpVersion?.major, 1);",
+      'const rpcDecoded = decodeRpcMessage(encodeRpcMessage({ kind: "bootstrap", bootstrap: { questionId: 7 } }));',
+      'assert.equal(rpcDecoded.body.kind, "bootstrap");',
+      "assert.equal(PERSISTENT_INTERFACE_ID, 0xc8cb212fcd9f5691n);",
+      'const saved = decodeSaveResults(encodeSaveResults({ sturdyRef: (p) => p.setText("ref-1") }));',
+      'assert.equal(saved.value.sturdyRef.getText(), "ref-1");',
       'console.log("tarball smoke ok");',
     ].join("\n"),
   );
