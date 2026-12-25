@@ -2,8 +2,8 @@ language: "typescript"
 layer: "application"
 
 project:
-  title: "capnp-rpc site"
-  description: "Homepage and documentation for capnp-rpc, built with VapoPress and deployed on Cloudflare Workers."
+  title: "capnp-typescript site"
+  description: "Homepage and documentation for capnp-typescript, built with VapoPress and deployed on Cloudflare Workers."
 
 toolchains:
   default: ["javascript", "node", "pnpm"]
@@ -32,7 +32,7 @@ tasks:
     outputs: ["dist/**/*", ".cloudflare/output/**/*"]
 
   test:
-    description: "Run live capnp-rpc browser-wire simulation tests (3-RTT vs 1-RTT pipelining and wire corruption fuzzing)."
+    description: "Run live capnp-typescript browser-wire simulation tests (3-RTT vs 1-RTT pipelining and wire corruption fuzzing)."
     command: "node"
     args: ["--test", "test/wire.test.ts"]
     inputs: ["src/wire.ts", "test/wire.test.ts", "/src/**/*.ts"]

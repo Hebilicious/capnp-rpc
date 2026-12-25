@@ -10,8 +10,8 @@ import {
   readRootStruct,
   unpackCapnpFrame,
   writeInterfaceField,
-} from "capnp-rpc";
-import type { CapnpConnectionTransport, RpcCapability } from "capnp-rpc";
+} from "capnp-typescript";
+import type { CapnpConnectionTransport, RpcCapability } from "capnp-typescript";
 
 const IFACE_GALLERY = 0x90a1b2c3d4e50001n;
 const IFACE_ALBUM = 0x90a1b2c3d4e50002n;

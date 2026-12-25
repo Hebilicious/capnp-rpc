@@ -1,11 +1,11 @@
 {
-  "name": "@capnp-rpc/site",
+  "name": "@capnp-typescript/site",
   "private": true,
   "type": "module",
   "dependencies": {
     "@vaporpress/cloudflare": "0.7.0",
     "capnp-es": "^0.0.17",
-    "capnp-rpc": "workspace:*",
+    "capnp-typescript": "workspace:*",
     "vaporpress": "0.7.0",
     "vite": "8.4.6",
     "vue": "3.6.0-rc.20"

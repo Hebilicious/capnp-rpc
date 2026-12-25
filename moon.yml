@@ -2,8 +2,8 @@ language: "typescript"
 layer: "library"
 
 project:
-  title: "capnp-rpc"
-  description: "Pure TypeScript Level 1 Cap'n Proto RPC runtime and stream/WebSocket framing built on capnp-es."
+  title: "capnp-typescript"
+  description: "Pure TypeScript Cap'n Proto serialization, schema compiler, and Level 1-4 RPC runtime."
 
 tasks:
   build:

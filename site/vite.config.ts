@@ -17,7 +17,7 @@ const readVersion = () => {
 };
 
 const inserts: Record<string, string> = {
-  "%CAPNP_RPC_VERSION%": readVersion(),
+  "%CAPNP_TYPESCRIPT_VERSION%": readVersion(),
 };
 
 export default defineConfig({
@@ -28,7 +28,7 @@ export default defineConfig({
       app: "src/app.ts",
       pages: "content",
       disablePlugins: ["acidcat"],
-      site: "https://capnp-rpc.hebilicious.workers.dev",
+      site: "https://capnp-typescript.hebilicious.workers.dev",
       markdown: {
         highlight,
         transformSource: (source) => Object.entries(inserts).reduce((text, [name, value]) => text.replaceAll(name, value), source),
@@ -36,7 +36,7 @@ export default defineConfig({
       headHtml: '<meta name="color-scheme" content="dark"><meta name="theme-color" content="#080b12"><link rel="icon" href="/favicon.svg" type="image/svg+xml">',
       plugins: [
         siteFiles({ strict: true, cards: false, image: "src/card-image.ts" }),
-        cloudflare({ worker: { name: "capnp-rpc", compatibilityDate: "2026-12-01", workersDev: true } }),
+        cloudflare({ worker: { name: "capnp-typescript", compatibilityDate: "2026-12-01", workersDev: true } }),
       ],
     }),
   ],

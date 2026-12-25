@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { packCapnpFrame } from "capnp-rpc";
+import { packCapnpFrame } from "capnp-typescript";
 
 import {
   captureOpenAlbumFrame,
@@ -9,7 +9,7 @@ import {
   runTrueSequential,
 } from "../src/wire.ts";
 
-test("live capnp-rpc comparison proves 3 round trips sequential vs 1 round trip pipelined", async () => {
+test("live capnp-typescript comparison proves 3 round trips sequential vs 1 round trip pipelined", async () => {
   const seq = await runTrueSequential();
   const pipe = await runPipelined();
 

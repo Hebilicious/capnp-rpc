@@ -1,16 +1,16 @@
 {
-  "name": "capnp-rpc",
-  "version": "0.1.0",
-  "description": "Pure TypeScript Level 1 two-party Cap'n Proto RPC runtime and stream/WebSocket framing built on capnp-es.",
+  "name": "capnp-typescript",
+  "version": "0.0.0",
+  "description": "Zero-dependency pure TypeScript Cap'n Proto serialization, schema compiler, and Level 1-4 RPC runtime.",
   "license": "MIT",
   "author": "Hebilicious",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Hebilicious/capnp-rpc.git"
+    "url": "git+https://github.com/Hebilicious/capnp-typescript.git"
   },
-  "homepage": "https://capnp-rpc.hebilicious.workers.dev",
+  "homepage": "https://capnp-typescript.hebilicious.workers.dev",
   "bugs": {
-    "url": "https://github.com/Hebilicious/capnp-rpc/issues"
+    "url": "https://github.com/Hebilicious/capnp-typescript/issues"
   },
   "keywords": [
     "capnproto",

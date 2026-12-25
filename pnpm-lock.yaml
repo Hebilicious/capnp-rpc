@@ -222,7 +222,7 @@ importers:
       capnp-es:
         specifier: ^0.0.17
         version: 0.0.17(typescript@7.1.2)
-      capnp-rpc:
+      capnp-typescript:
         specifier: workspace:*
         version: link:..
       vaporpress:

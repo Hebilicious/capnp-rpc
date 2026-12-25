@@ -11,7 +11,7 @@ const pkgName = typeof rawManifest === "object"
   && "name" in rawManifest
   && typeof rawManifest.name === "string"
   ? rawManifest.name
-  : "capnp-rpc";
+  : "capnp-typescript";
 
 for (const entry of ["dist/index.js", "dist/framing.js", "dist/rpc.js"]) {
   const result = await build({
@@ -29,7 +29,7 @@ for (const entry of ["dist/index.js", "dist/framing.js", "dist/rpc.js"]) {
   }
 }
 
-const workDir = mkdtempSync(path.join(tmpdir(), "capnp-rpc-pack-"));
+const workDir = mkdtempSync(path.join(tmpdir(), "capnp-typescript-pack-"));
 try {
   const packOut = execFileSync("pnpm", ["pack", "--pack-destination", workDir], {
     cwd: root,
@@ -46,7 +46,7 @@ try {
     path.join(consumerDir, "package.json"),
     JSON.stringify(
       {
-        name: "capnp-rpc-consumer-smoke",
+        name: "capnp-typescript-consumer-smoke",
         private: true,
         type: "module",
         dependencies: {
@@ -70,10 +70,10 @@ try {
       'import assert from "node:assert/strict";',
       'import { PassThrough } from "node:stream";',
       'import { Message, ObjectSize, utils } from "capnp-es";',
-      'import { RpcConnection, encodeCapnpFrame, initStructAtPtr, memoryCapnpTransportPair, packCapnpFrame, readRootStruct, unpackCapnpFrame } from "capnp-rpc";',
-      'import { StreamFrameDecoder } from "capnp-rpc/framing";',
-      'import type { RpcCapability } from "capnp-rpc/rpc";',
-      'import { streamCapnpTransport } from "capnp-rpc/node";',
+      'import { RpcConnection, encodeCapnpFrame, initStructAtPtr, memoryCapnpTransportPair, packCapnpFrame, readRootStruct, unpackCapnpFrame } from "capnp-typescript";',
+      'import { StreamFrameDecoder } from "capnp-typescript/framing";',
+      'import type { RpcCapability } from "capnp-typescript/rpc";',
+      'import { streamCapnpTransport } from "capnp-typescript/node";',
       "",
       "const [a, b] = memoryCapnpTransportPair();",
       "const cap: RpcCapability = {",
