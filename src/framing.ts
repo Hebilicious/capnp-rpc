@@ -1,4 +1,4 @@
-import { Message } from "capnp-es";
+import { Message } from "./wire.ts";
 
 export interface CapnpLimits {
   readonly maxMessageBytes?: number | undefined;
@@ -56,7 +56,7 @@ export class CapnpFramingError extends Error {
 }
 
 export function encodeCapnpFrame(message: Message): Uint8Array {
-  return new Uint8Array(message.toArrayBuffer());
+  return message.toBytes();
 }
 
 export function inspectCapnpFrameLength(bytes: Uint8Array, maxMessageBytes: number): number | undefined {
@@ -331,11 +331,12 @@ export function decodeCapnpMessage(frame: Uint8Array, limits?: CapnpLimits): Mes
   if (expected === undefined || expected !== frame.byteLength) {
     throw new CapnpFramingError("malformed-frame", "Incomplete or trailing bytes in Cap'n Proto frame.");
   }
-  const copy = new Uint8Array(frame.byteLength);
-  copy.set(frame);
-  const message = new Message(copy.buffer, false, false);
-  message._capnp.traversalLimit = resolved.traversalLimitWords * 8;
-  return message;
+  return Message.fromBytes(frame, {
+    maxMessageBytes: resolved.maxMessageBytes,
+    maxSegments: MAX_SEGMENTS,
+    traversalLimitWords: resolved.traversalLimitWords,
+    nestingLimit: resolved.nestingLimit,
+  });
 }
 
 export class StreamFrameDecoder {

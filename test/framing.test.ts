@@ -1,7 +1,5 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Message, ObjectSize, utils } from "capnp-es";
-import { Message as RpcMessage } from "capnp-es/capnp/rpc";
 
 import {
   CapnpFramingError,
@@ -16,7 +14,7 @@ import {
   webSocketCapnpTransport,
 } from "../src/framing.ts";
 import type { BinaryWebSocketLike } from "../src/framing.ts";
-import { initStructAtPtr } from "../src/rpc.ts";
+import { Message, ObjectSize } from "../src/wire.ts";
 
 test("StreamFrameDecoder rejects frames exceeding maxMessageBytes before allocating full payload", () => {
   const decoder = new StreamFrameDecoder(64);
@@ -35,8 +33,8 @@ test("StreamFrameDecoder rejects excessive segment count and decodes split multi
   ));
 
   const msg = new Message();
-  const root = initStructAtPtr(msg.initRoot(RpcMessage), new ObjectSize(8, 1));
-  utils.setText(0, "stream-chunked-frame", root);
+  const root = msg.initRootStruct(new ObjectSize(8, 1));
+  root.setText(0, "stream-chunked-frame");
   const frame = encodeCapnpFrame(msg);
 
   const decoder = new StreamFrameDecoder();
@@ -50,8 +48,8 @@ test("StreamFrameDecoder rejects excessive segment count and decodes split multi
 
 test("PackedStreamFrameDecoder round-trips byte-by-byte chunks and rejects oversized packed frames before allocation", () => {
   const msg = new Message();
-  const root = initStructAtPtr(msg.initRoot(RpcMessage), new ObjectSize(64, 1));
-  utils.setText(0, "packed-stream-roundtrip-payload", root);
+  const root = msg.initRootStruct(new ObjectSize(64, 1));
+  root.setText(0, "packed-stream-roundtrip-payload");
   const unpacked = encodeCapnpFrame(msg);
   const packed = packCapnpFrame(unpacked);
   assert.ok(packed.byteLength < unpacked.byteLength, "packed frame should shrink zero-heavy message");

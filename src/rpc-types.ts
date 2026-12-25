@@ -18,11 +18,14 @@ export interface CompiledAnnotation {
 
 export interface RpcCallOptions {
   readonly signal?: AbortSignal | undefined;
+  readonly noPromisePipelining?: boolean | undefined;
+  readonly onlyPromisePipeline?: boolean | undefined;
+  readonly allowThirdPartyTailCall?: boolean | undefined;
 }
 
 export type RpcAddCap = (cap: RpcCapHandler | RpcClient | null) => number;
 export type RpcGetCap = (index: number) => RpcClient | null;
-export type RpcExportCap = (cap: RpcCapHandler) => number;
+export type RpcExportCap = (cap: RpcCapHandler | RpcClient) => number;
 
 export interface RpcServerContext {
   readonly signal: AbortSignal;
@@ -305,7 +308,7 @@ export function createLocalRpcClient(handler: RpcCapHandler): RpcClient {
         }
       }
 
-      const resultCaps: RpcCapHandler[] = [];
+      const resultCaps: (RpcCapHandler | RpcClient)[] = [];
       const exportCap: RpcExportCap = (cap) => {
         const idx = resultCaps.length;
         resultCaps.push(cap);
@@ -332,7 +335,8 @@ export function createLocalRpcClient(handler: RpcCapHandler): RpcClient {
             content: resultMsg.rootPointer(),
             getCap: (idx) => {
               const exported = resultCaps[idx];
-              return exported !== undefined ? createLocalRpcClient(exported) : null;
+              if (exported === undefined) return null;
+              return "release" in exported ? exported : createLocalRpcClient(exported);
             },
             release: () => {},
           };

@@ -15,7 +15,6 @@
   "keywords": [
     "capnproto",
     "capnp",
-    "capnp-es",
     "rpc",
     "promise-pipelining",
     "typescript",
@@ -36,6 +35,7 @@
     ".": "./src/index.ts",
     "./framing": "./src/framing.ts",
     "./rpc": "./src/rpc.ts",
+    "./vat": "./src/vat.ts",
     "./node": "./src/node.ts",
     "./wire": "./src/wire.ts",
     "./schema": "./src/schema.ts",
@@ -58,6 +58,10 @@
       "./rpc": {
         "types": "./dist/rpc.d.ts",
         "import": "./dist/rpc.js"
+      },
+      "./vat": {
+        "types": "./dist/vat.d.ts",
+        "import": "./dist/vat.js"
       },
       "./node": {
         "types": "./dist/node.d.ts",
@@ -91,9 +95,6 @@
   },
   "engines": {
     "node": ">=22"
-  },
-  "dependencies": {
-    "capnp-es": "^0.0.17"
   },
   "devDependencies": {
     "@types/node": "26.6.12",

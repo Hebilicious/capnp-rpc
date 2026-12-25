@@ -141,7 +141,7 @@ const MIN_SIGNED_30 = -0x20000000;
 const MAX_UNSIGNED_29 = 0x1fffffff;
 
 const UTF8_ENCODER = new TextEncoder();
-const UTF8_DECODER = new TextDecoder("utf-8", { fatal: true });
+const UTF8_DECODER = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 const FLOAT_SCRATCH = new ArrayBuffer(8);
 const FLOAT_SCRATCH_VIEW = new DataView(FLOAT_SCRATCH);

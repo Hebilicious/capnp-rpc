@@ -1,16 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Message, ObjectSize, utils } from "capnp-es";
-import {
-  Disembargo_Context_Which,
-  Exception_Type,
-  Message as RpcMessage,
-  Message_Which,
-  Return_Which,
-} from "capnp-es/capnp/rpc";
 
-import { decodeCapnpMessage, encodeCapnpFrame, memoryCapnpTransportPair } from "../src/framing.ts";
+import { memoryCapnpTransportPair } from "../src/framing.ts";
 import {
+  RpcExceptionType,
+  RpcMessageWhich,
+  decodeRpcMessage,
+  encodeRpcMessage,
+} from "../src/rpc-schema.ts";
+import {
+  Exception_Type,
   initStructAtPtr,
   readRootStruct,
   RpcConnection,
@@ -18,6 +17,7 @@ import {
   writeInterfaceField,
 } from "../src/rpc.ts";
 import type { RpcCapability } from "../src/rpc.ts";
+import { Message, ObjectSize } from "../src/wire.ts";
 
 test("RpcConnection supports 1-RTT promise pipelining and releases exported capabilities cleanly", async () => {
   const IFACE_FACTORY = 0x1111222233334444n;
@@ -32,11 +32,11 @@ test("RpcConnection supports 1-RTT promise pipelining and releases exported capa
     call: (ifaceId, methodId, params) => {
       assert.equal(ifaceId, IFACE_WORKER);
       assert.equal(methodId, 0);
-      const text = utils.getText(0, readRootStruct(params));
+      const text = readRootStruct(params).getText(0);
       return {
         build: (root) => {
           const out = initStructAtPtr(root, new ObjectSize(0, 1));
-          utils.setText(0, `echo:${text}`, out);
+          out.setText(0, `echo:${text}`);
         },
       };
     },
@@ -71,11 +71,11 @@ test("RpcConnection supports 1-RTT promise pipelining and releases exported capa
     const pipelinedWorker = factoryCall.pipeline(0);
     const echoCall = pipelinedWorker.call(IFACE_WORKER, 0, (root) => {
       const p = initStructAtPtr(root, new ObjectSize(0, 1));
-      utils.setText(0, "pipelined", p);
+      p.setText(0, "pipelined");
     });
 
     const echoRes = await echoCall.promise;
-    assert.equal(utils.getText(0, readRootStruct(echoRes.content)), "echo:pipelined");
+    assert.equal(readRootStruct(echoRes.content).getText(0), "echo:pipelined");
     const factoryRes = await factoryCall.promise;
     echoRes.release();
     pipelinedWorker.release();
@@ -105,45 +105,63 @@ test("RpcConnection resolves Resolve.cap senderPromise chains and releases every
   });
 
   peerTransport.onFrame((frame) => {
-    const msg = decodeCapnpMessage(frame).getRoot(RpcMessage);
-    if (msg.which() === Message_Which.BOOTSTRAP) {
-      const qid = msg.bootstrap.questionId;
-      const retMsg = new Message();
-      const ret = retMsg.initRoot(RpcMessage)._initReturn();
-      ret.answerId = qid;
-      const results = ret._initResults();
-      results._initCapTable(1).at(0).senderPromise = 10;
-      utils.setInterfacePointer(0, results.content);
-      peerTransport.send(encodeCapnpFrame(retMsg));
-
-      const res1 = new Message();
-      const r1 = res1.initRoot(RpcMessage)._initResolve();
-      r1.promiseId = 10;
-      r1._initCap().senderPromise = 11;
-      peerTransport.send(encodeCapnpFrame(res1));
-
-      const res2 = new Message();
-      const r2 = res2.initRoot(RpcMessage)._initResolve();
-      r2.promiseId = 11;
-      r2._initCap().senderHosted = 12;
-      peerTransport.send(encodeCapnpFrame(res2));
+    const { body } = decodeRpcMessage(frame);
+    if (body.kind === "bootstrap") {
+      peerTransport.send(encodeRpcMessage({
+        kind: "return",
+        ret: {
+          answerId: body.bootstrap.questionId,
+          body: {
+            kind: "results",
+            payload: {
+              content: (p) => p.setCapabilityIndex(0),
+              capTable: [{ kind: "senderPromise", id: 10 }],
+            },
+          },
+        },
+      }));
+      peerTransport.send(encodeRpcMessage({
+        kind: "resolve",
+        resolve: {
+          promiseId: 10,
+          body: { kind: "cap", descriptor: { kind: "senderPromise", id: 11 } },
+        },
+      }));
+      peerTransport.send(encodeRpcMessage({
+        kind: "resolve",
+        resolve: {
+          promiseId: 11,
+          body: { kind: "cap", descriptor: { kind: "senderHosted", id: 12 } },
+        },
+      }));
       queueMicrotask(() => resolveChainSent?.());
       return;
     }
-    if (msg.which() === Message_Which.CALL) {
-      const call = msg.call;
-      assert.equal(call.target.importedCap, 12);
+    if (body.kind === "call") {
+      assert.equal(body.call.target.kind, "importedCap");
+      if (body.call.target.kind === "importedCap") {
+        assert.equal(body.call.target.id, 12);
+      }
       sawTargetCall = true;
-      const retMsg = new Message();
-      const ret = retMsg.initRoot(RpcMessage)._initReturn();
-      ret.answerId = call.questionId;
-      const out = initStructAtPtr(ret._initResults().content, new ObjectSize(0, 1));
-      utils.setText(0, "resolved-chain", out);
-      peerTransport.send(encodeCapnpFrame(retMsg));
+      peerTransport.send(encodeRpcMessage({
+        kind: "return",
+        ret: {
+          answerId: body.call.questionId,
+          body: {
+            kind: "results",
+            payload: {
+              content: (root) => {
+                const out = initStructAtPtr(root, new ObjectSize(0, 1));
+                out.setText(0, "resolved-chain");
+              },
+            },
+          },
+        },
+      }));
       return;
     }
-    if (msg.which() === Message_Which.RELEASE) {
-      releasedIds.push(msg.release.id);
+    if (body.kind === "release") {
+      releasedIds.push(body.release.id);
       if (releasedIds.length >= 3) resolveAllReleased?.();
     }
   });
@@ -157,7 +175,7 @@ test("RpcConnection resolves Resolve.cap senderPromise chains and releases every
     });
     const res = await call.promise;
     assert.equal(sawTargetCall, true);
-    assert.equal(utils.getText(0, readRootStruct(res.content)), "resolved-chain");
+    assert.equal(readRootStruct(res.content).getText(0), "resolved-chain");
     res.release();
     boot.release();
     await allReleased;
@@ -181,7 +199,7 @@ test("RpcConnection resolves Resolve.cap receiverAnswer to local capability", as
       return {
         build: (root) => {
           const out = initStructAtPtr(root, new ObjectSize(0, 1));
-          utils.setText(0, "from-receiver-answer", out);
+          out.setText(0, "from-receiver-answer");
         },
       };
     },
@@ -208,41 +226,53 @@ test("RpcConnection resolves Resolve.cap receiverAnswer to local capability", as
   });
 
   peerTransport.onFrame((frame) => {
-    const msg = decodeCapnpMessage(frame).getRoot(RpcMessage);
-    if (msg.which() === Message_Which.BOOTSTRAP) {
-      peerBootstrapQid = msg.bootstrap.questionId;
-      const bootReq = new Message();
-      bootReq.initRoot(RpcMessage)._initBootstrap().questionId = 100;
-      peerTransport.send(encodeCapnpFrame(bootReq));
-
-      const facReq = new Message();
-      const call = facReq.initRoot(RpcMessage)._initCall();
-      call.questionId = 101;
-      call.interfaceId = IFACE_FACTORY;
-      call.methodId = 0;
-      call._initTarget()._initPromisedAnswer().questionId = 100;
-      call._initSendResultsTo().caller = true;
-      initStructAtPtr(call._initParams().content, new ObjectSize(0, 0));
-      peerTransport.send(encodeCapnpFrame(facReq));
+    const { body } = decodeRpcMessage(frame);
+    if (body.kind === "bootstrap") {
+      peerBootstrapQid = body.bootstrap.questionId;
+      peerTransport.send(encodeRpcMessage({
+        kind: "bootstrap",
+        bootstrap: { questionId: 100 },
+      }));
+      peerTransport.send(encodeRpcMessage({
+        kind: "call",
+        call: {
+          questionId: 101,
+          interfaceId: IFACE_FACTORY,
+          methodId: 0,
+          target: { kind: "promisedAnswer", answer: { questionId: 100, transform: [] } },
+          params: { content: (p) => { initStructAtPtr(p, new ObjectSize(0, 0)); } },
+        },
+      }));
       return;
     }
-    if (msg.which() === Message_Which.RETURN && msg.return.answerId === 101 && !sawLocalFactoryReturn) {
+    if (body.kind === "return" && body.ret.answerId === 101 && !sawLocalFactoryReturn) {
       sawLocalFactoryReturn = true;
-      const retMsg = new Message();
-      const ret = retMsg.initRoot(RpcMessage)._initReturn();
-      ret.answerId = peerBootstrapQid;
-      const results = ret._initResults();
-      results._initCapTable(1).at(0).senderPromise = 20;
-      utils.setInterfacePointer(0, results.content);
-      peerTransport.send(encodeCapnpFrame(retMsg));
-
-      const resMsg = new Message();
-      const res = resMsg.initRoot(RpcMessage)._initResolve();
-      res.promiseId = 20;
-      const ra = res._initCap()._initReceiverAnswer();
-      ra.questionId = 101;
-      ra._initTransform(1).at(0).getPointerField = 0;
-      peerTransport.send(encodeCapnpFrame(resMsg));
+      peerTransport.send(encodeRpcMessage({
+        kind: "return",
+        ret: {
+          answerId: peerBootstrapQid,
+          body: {
+            kind: "results",
+            payload: {
+              content: (p) => p.setCapabilityIndex(0),
+              capTable: [{ kind: "senderPromise", id: 20 }],
+            },
+          },
+        },
+      }));
+      peerTransport.send(encodeRpcMessage({
+        kind: "resolve",
+        resolve: {
+          promiseId: 20,
+          body: {
+            kind: "cap",
+            descriptor: {
+              kind: "receiverAnswer",
+              answer: { questionId: 101, transform: [{ kind: "getPointerField", field: 0 }] },
+            },
+          },
+        },
+      }));
       queueMicrotask(() => resolveAnswerSent?.());
     }
   });
@@ -256,7 +286,7 @@ test("RpcConnection resolves Resolve.cap receiverAnswer to local capability", as
     });
     const res = await call.promise;
     assert.equal(localCalls, 1);
-    assert.equal(utils.getText(0, readRootStruct(res.content)), "from-receiver-answer");
+    assert.equal(readRootStruct(res.content).getText(0), "from-receiver-answer");
     res.release();
     boot.release();
   } finally {
@@ -265,7 +295,7 @@ test("RpcConnection resolves Resolve.cap receiverAnswer to local capability", as
   }
 });
 
-test("RpcConnection rejects unsupported PromisedAnswer.Op transform discriminants with UNIMPLEMENTED", async () => {
+test("RpcConnection aborts on malformed PromisedAnswer.Op transform discriminants", async () => {
   const [peerTransport, serverTransport] = memoryCapnpTransportPair();
   const server = new RpcConnection(serverTransport, {
     bootstrap: {
@@ -273,42 +303,40 @@ test("RpcConnection rejects unsupported PromisedAnswer.Op transform discriminant
     },
   });
 
-  const returnPromise = new Promise<{ readonly which: Return_Which; readonly type?: Exception_Type; readonly reason?: string }>((resolve) => {
+  const abortPromise = new Promise<string>((resolve) => {
     peerTransport.onFrame((frame) => {
-      const msg = decodeCapnpMessage(frame).getRoot(RpcMessage);
-      if (msg.which() === Message_Which.RETURN && msg.return.answerId === 2) {
-        const ret = msg.return;
-        if (ret.which() === Return_Which.EXCEPTION) {
-          resolve({ which: ret.which(), type: ret.exception.type, reason: ret.exception.reason });
-        } else {
-          resolve({ which: ret.which() });
-        }
+      const { body } = decodeRpcMessage(frame);
+      if (body.kind === "abort") {
+        resolve(body.exception.reason);
       }
     });
   });
 
   try {
-    const bootReq = new Message();
-    bootReq.initRoot(RpcMessage)._initBootstrap().questionId = 1;
-    peerTransport.send(encodeCapnpFrame(bootReq));
+    peerTransport.send(encodeRpcMessage({
+      kind: "bootstrap",
+      bootstrap: { questionId: 1 },
+    }));
 
-    const badCall = new Message();
-    const call = badCall.initRoot(RpcMessage)._initCall();
-    call.questionId = 2;
-    call.interfaceId = 0x9999n;
-    call.methodId = 0;
-    const pa = call._initTarget()._initPromisedAnswer();
-    pa.questionId = 1;
-    const ops = pa._initTransform(1);
-    utils.setUint16(0, 7, ops.at(0));
-    call._initSendResultsTo().caller = true;
-    initStructAtPtr(call._initParams().content, new ObjectSize(0, 0));
-    peerTransport.send(encodeCapnpFrame(badCall));
+    const badMsg = new Message();
+    const root = badMsg.initRootStruct(ObjectSize.fromWords(1, 1));
+    root.setUint16(0, RpcMessageWhich.CALL);
+    const call = root.initStruct(0, ObjectSize.fromWords(3, 3));
+    call.setUint32(0, 2);
+    call.setUint64(8, 0x9999n);
+    call.setUint16(4, 0);
+    const target = call.initStruct(0, ObjectSize.fromWords(1, 1));
+    target.setUint16(4, 1);
+    const pa = target.initStruct(0, ObjectSize.fromWords(1, 1));
+    pa.setUint32(0, 1);
+    const ops = pa.initCompositeList(0, 1, ObjectSize.fromWords(1, 0));
+    ops.getStruct(0).setUint16(0, 7);
+    const payload = call.initStruct(1, ObjectSize.fromWords(0, 2));
+    payload.initStruct(0, new ObjectSize(0, 0));
+    peerTransport.send(badMsg.toBytes());
 
-    const result = await returnPromise;
-    assert.equal(result.which, Return_Which.EXCEPTION);
-    assert.equal(result.type, Exception_Type.UNIMPLEMENTED);
-    assert.match(result.reason ?? "", /Unsupported PromisedAnswer\.Op/u);
+    const reason = await abortPromise;
+    assert.match(reason, /Unknown PromisedAnswer\.Op discriminant 7/u);
   } finally {
     peerTransport.close();
     server.close();
@@ -329,7 +357,7 @@ test("RpcConnection handles early Finish without leaking exported result caps or
     call: () => ({
       build: (root) => {
         const s = initStructAtPtr(root, new ObjectSize(0, 1));
-        utils.setText(0, "still-answered", s);
+        s.setText(0, "still-answered");
       },
     }),
     onRelease: () => {
@@ -378,7 +406,7 @@ test("RpcConnection handles early Finish without leaking exported result caps or
     releaseHandler?.();
 
     const childRes = await childCall.promise;
-    assert.equal(utils.getText(0, readRootStruct(childRes.content)), "still-answered");
+    assert.equal(readRootStruct(childRes.content).getText(0), "still-answered");
     childRes.release();
     pipelined.release();
     boot.release();
@@ -413,27 +441,33 @@ test("RpcConnection echoes valid Disembargo senderLoopback and propagates Abort 
   });
   const loopback = new Promise<number>((resolve) => {
     peerTransport.onFrame((frame) => {
-      const msg = decodeCapnpMessage(frame).getRoot(RpcMessage);
-      if (msg.which() === Message_Which.RETURN && msg.return.answerId === 1) {
-        bootExportId = msg.return.results.capTable.at(0).senderHosted;
-        bootReadyResolve?.();
+      const { body } = decodeRpcMessage(frame);
+      if (body.kind === "return" && body.ret.answerId === 1 && body.ret.body.kind === "results") {
+        const cap0 = body.ret.body.payload.capTable[0];
+        if (cap0?.kind === "senderHosted") {
+          bootExportId = cap0.id;
+          bootReadyResolve?.();
+        }
       }
-      if (msg.which() === Message_Which.DISEMBARGO && msg.disembargo.context.which() === Disembargo_Context_Which.RECEIVER_LOOPBACK) {
-        resolve(msg.disembargo.context.receiverLoopback);
+      if (body.kind === "disembargo" && body.disembargo.context.kind === "receiverLoopback") {
+        resolve(body.disembargo.context.embargoId);
       }
     });
   });
 
-  const bootMsg = new Message();
-  bootMsg.initRoot(RpcMessage)._initBootstrap().questionId = 1;
-  peerTransport.send(encodeCapnpFrame(bootMsg));
+  peerTransport.send(encodeRpcMessage({
+    kind: "bootstrap",
+    bootstrap: { questionId: 1 },
+  }));
   await bootReady;
 
-  const embMsg = new Message();
-  const emb = embMsg.initRoot(RpcMessage)._initDisembargo();
-  emb._initContext().senderLoopback = 42;
-  emb._initTarget().importedCap = bootExportId;
-  peerTransport.send(encodeCapnpFrame(embMsg));
+  peerTransport.send(encodeRpcMessage({
+    kind: "disembargo",
+    disembargo: {
+      target: { kind: "importedCap", id: bootExportId },
+      context: { kind: "senderLoopback", embargoId: 42 },
+    },
+  }));
 
   const echoed = await loopback;
   assert.equal(echoed, 42);
@@ -451,16 +485,18 @@ test("RpcConnection aborts on Disembargo targeting unknown export", async () => 
   const [peerTransport, serverTransport] = memoryCapnpTransportPair();
   const abortReceived = new Promise<string>((resolve) => {
     peerTransport.onFrame((frame) => {
-      const msg = decodeCapnpMessage(frame).getRoot(RpcMessage);
-      if (msg.which() === Message_Which.ABORT) resolve(msg.abort.reason);
+      const { body } = decodeRpcMessage(frame);
+      if (body.kind === "abort") resolve(body.exception.reason);
     });
   });
   const server = new RpcConnection(serverTransport);
-  const embMsg = new Message();
-  const emb = embMsg.initRoot(RpcMessage)._initDisembargo();
-  emb._initContext().senderLoopback = 7;
-  emb._initTarget().importedCap = 999;
-  peerTransport.send(encodeCapnpFrame(embMsg));
+  peerTransport.send(encodeRpcMessage({
+    kind: "disembargo",
+    disembargo: {
+      target: { kind: "importedCap", id: 999 },
+      context: { kind: "senderLoopback", embargoId: 7 },
+    },
+  }));
 
   assert.match(await abortReceived, /Unknown Disembargo target export 999/u);
   peerTransport.close();
@@ -475,20 +511,26 @@ test("RpcConnection does not double-release caps after cancel + late Return.resu
   const finishSeen = new Promise<void>((resolve) => { finishResolve = resolve; });
 
   peerTransport.onFrame((frame) => {
-    const msg = decodeCapnpMessage(frame).getRoot(RpcMessage);
-    if (msg.which() === Message_Which.BOOTSTRAP) {
-      const ret = new Message();
-      const r = ret.initRoot(RpcMessage)._initReturn();
-      r.answerId = msg.bootstrap.questionId;
-      const res = r._initResults();
-      res._initCapTable(1).at(0).senderHosted = 1;
-      utils.setInterfacePointer(0, res.content);
-      peerTransport.send(encodeCapnpFrame(ret));
-    } else if (msg.which() === Message_Which.FINISH && msg.finish.questionId === 2) {
+    const { body } = decodeRpcMessage(frame);
+    if (body.kind === "bootstrap") {
+      peerTransport.send(encodeRpcMessage({
+        kind: "return",
+        ret: {
+          answerId: body.bootstrap.questionId,
+          body: {
+            kind: "results",
+            payload: {
+              content: (p) => p.setCapabilityIndex(0),
+              capTable: [{ kind: "senderHosted", id: 1 }],
+            },
+          },
+        },
+      }));
+    } else if (body.kind === "finish" && body.finish.questionId === 2) {
       sawFinish = true;
       finishResolve?.();
-    } else if (msg.which() === Message_Which.RELEASE) {
-      releases.push(msg.release.id);
+    } else if (body.kind === "release") {
+      releases.push(body.release.id);
     }
   });
 
@@ -500,13 +542,19 @@ test("RpcConnection does not double-release caps after cancel + late Return.resu
     await finishSeen;
     assert.equal(sawFinish, true);
 
-    const lateRet = new Message();
-    const r = lateRet.initRoot(RpcMessage)._initReturn();
-    r.answerId = call.questionId;
-    const res = r._initResults();
-    res._initCapTable(1).at(0).senderHosted = 77;
-    utils.setInterfacePointer(0, res.content);
-    peerTransport.send(encodeCapnpFrame(lateRet));
+    peerTransport.send(encodeRpcMessage({
+      kind: "return",
+      ret: {
+        answerId: call.questionId,
+        body: {
+          kind: "results",
+          payload: {
+            content: (p) => p.setCapabilityIndex(0),
+            capTable: [{ kind: "senderHosted", id: 77 }],
+          },
+        },
+      },
+    }));
 
     await assert.rejects(call.promise, /Call canceled/u);
     assert.deepEqual(releases, []);
@@ -526,14 +574,14 @@ test("RpcConnection serializes promised bootstrap refs as receiverAnswer paramet
         return {
           build: (root) => {
             const s = initStructAtPtr(root, new ObjectSize(0, 1));
-            utils.setText(0, "pong", s);
+            s.setText(0, "pong");
           },
         };
       }
       const passed = ctx.getCap(0);
       assert.ok(passed !== null, "expected promised boot cap parameter");
       const pong = await passed.call(IFACE, 1, (root) => { initStructAtPtr(root, new ObjectSize(0, 0)); }).promise;
-      receivedCapWorks = utils.getText(0, readRootStruct(pong.content)) === "pong";
+      receivedCapWorks = readRootStruct(pong.content).getText(0) === "pong";
       pong.release();
       passed.release();
       return { build: (root) => { initStructAtPtr(root, new ObjectSize(0, 0)); } };
@@ -566,24 +614,32 @@ test("RpcConnection releases capabilities delivered by late Resolve for an alrea
   const releaseDone = new Promise<void>((resolve) => { releaseDoneResolve = resolve; });
 
   peerTransport.onFrame((frame) => {
-    const msg = decodeCapnpMessage(frame).getRoot(RpcMessage);
-    if (msg.which() === Message_Which.BOOTSTRAP) {
-      const ret = new Message();
-      const r = ret.initRoot(RpcMessage)._initReturn();
-      r.answerId = msg.bootstrap.questionId;
-      const res = r._initResults();
-      res._initCapTable(1).at(0).senderPromise = 50;
-      utils.setInterfacePointer(0, res.content);
-      peerTransport.send(encodeCapnpFrame(ret));
-    } else if (msg.which() === Message_Which.RELEASE) {
-      releases.push({ id: msg.release.id, count: msg.release.referenceCount });
-      if (msg.release.id === 50) {
-        const lateResolve = new Message();
-        const res = lateResolve.initRoot(RpcMessage)._initResolve();
-        res.promiseId = 50;
-        res._initCap().senderHosted = 51;
-        peerTransport.send(encodeCapnpFrame(lateResolve));
-      } else if (msg.release.id === 51) {
+    const { body } = decodeRpcMessage(frame);
+    if (body.kind === "bootstrap") {
+      peerTransport.send(encodeRpcMessage({
+        kind: "return",
+        ret: {
+          answerId: body.bootstrap.questionId,
+          body: {
+            kind: "results",
+            payload: {
+              content: (p) => p.setCapabilityIndex(0),
+              capTable: [{ kind: "senderPromise", id: 50 }],
+            },
+          },
+        },
+      }));
+    } else if (body.kind === "release") {
+      releases.push({ id: body.release.id, count: body.release.referenceCount });
+      if (body.release.id === 50) {
+        peerTransport.send(encodeRpcMessage({
+          kind: "resolve",
+          resolve: {
+            promiseId: 50,
+            body: { kind: "cap", descriptor: { kind: "senderHosted", id: 51 } },
+          },
+        }));
+      } else if (body.release.id === 51) {
         releaseDoneResolve?.();
       }
     }
@@ -606,7 +662,7 @@ test("RpcConnection rejects pending call cleanly on Return depth limit error and
   const [clientTransport, serverTransport] = memoryCapnpTransportPair();
   const server = new RpcConnection(serverTransport, {
     bootstrap: {
-      call: () => { throw new RpcExceptionError("server-fail", Exception_Type.FAILED); },
+      call: () => { throw new RpcExceptionError("server-fail", RpcExceptionType.FAILED); },
     },
   });
   const client = new RpcConnection(clientTransport);
@@ -629,22 +685,28 @@ test("RpcConnection rejects pending call cleanly on Return depth limit error and
 
   const [c2, p2] = memoryCapnpTransportPair();
   p2.onFrame((frame) => {
-    const msg = decodeCapnpMessage(frame).getRoot(RpcMessage);
-    if (msg.which() === Message_Which.BOOTSTRAP) {
-      const ret = new Message();
-      const r = ret.initRoot(RpcMessage)._initReturn();
-      r.answerId = msg.bootstrap.questionId;
-      const res = r._initResults();
-      res._initCapTable(1).at(0).senderHosted = 1;
-      utils.setInterfacePointer(0, res.content);
-      p2.send(encodeCapnpFrame(ret));
+    const { body } = decodeRpcMessage(frame);
+    if (body.kind === "bootstrap") {
+      p2.send(encodeRpcMessage({
+        kind: "return",
+        ret: {
+          answerId: body.bootstrap.questionId,
+          body: {
+            kind: "results",
+            payload: {
+              content: (p) => p.setCapabilityIndex(0),
+              capTable: [{ kind: "senderHosted", id: 1 }],
+            },
+          },
+        },
+      }));
     }
   });
   const tightClient = new RpcConnection(c2, { limits: { nestingLimit: 2 } });
   try {
     const boot = tightClient.bootstrap();
     const call = boot.call(0x1n, 0, (root) => { initStructAtPtr(root, new ObjectSize(0, 0)); });
-    await assert.rejects(call.promise, /depth|exceeded|closed/iu);
+    await assert.rejects(call.promise, /depth|nesting|exceeded|closed/iu);
     boot.release();
   } finally {
     tightClient.close();

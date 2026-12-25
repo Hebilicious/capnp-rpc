@@ -1,7 +1,6 @@
-import { ObjectSize, utils } from "capnp-es";
-import { Message as RpcMessage, Message_Which } from "capnp-es/capnp/rpc";
 import {
   CapnpFramingError,
+  ObjectSize,
   RpcConnection,
   RpcExceptionError,
   decodeCapnpMessage,
@@ -12,6 +11,7 @@ import {
   writeInterfaceField,
 } from "capnp-typescript";
 import type { CapnpConnectionTransport, RpcCapability } from "capnp-typescript";
+import { readRpcMessage } from "capnp-typescript/rpc-schema";
 
 const IFACE_GALLERY = 0x90a1b2c3d4e50001n;
 const IFACE_ALBUM = 0x90a1b2c3d4e50002n;
@@ -42,22 +42,22 @@ export interface CorruptFrameOutcome {
 
 function describeRpcFrame(frame: Uint8Array): string {
   try {
-    const msg = decodeCapnpMessage(frame).getRoot(RpcMessage);
-    switch (msg.which()) {
-      case Message_Which.BOOTSTRAP:
-        return `Bootstrap(q=${msg.bootstrap.questionId})`;
-      case Message_Which.CALL:
-        return `Call(q=${msg.call.questionId}, m=${msg.call.methodId})`;
-      case Message_Which.RETURN:
-        return `Return(a=${msg.return.answerId})`;
-      case Message_Which.FINISH:
-        return `Finish(q=${msg.finish.questionId})`;
-      case Message_Which.RELEASE:
-        return `Release(id=${msg.release.id})`;
-      case Message_Which.ABORT:
-        return `Abort(${msg.abort.reason})`;
+    const body = readRpcMessage(decodeCapnpMessage(frame).getRootStruct());
+    switch (body.kind) {
+      case "bootstrap":
+        return `Bootstrap(q=${body.bootstrap.questionId})`;
+      case "call":
+        return `Call(q=${body.call.questionId}, m=${body.call.methodId})`;
+      case "return":
+        return `Return(a=${body.ret.answerId})`;
+      case "finish":
+        return `Finish(q=${body.finish.questionId})`;
+      case "release":
+        return `Release(id=${body.release.id})`;
+      case "abort":
+        return `Abort(${body.exception.reason})`;
       default:
-        return `Message(${String(msg.which())})`;
+        return `Message(${body.kind})`;
     }
   } catch {
     return "MalformedFrame";
@@ -70,11 +70,11 @@ function createGalleryBootstrap(): RpcCapability {
       if (ifaceId !== IFACE_ALBUM || methodId !== 0) {
         throw new RpcExceptionError("Unknown album method.");
       }
-      const name = utils.getText(0, readRootStruct(params));
+      const name = readRootStruct(params).getText(0);
       return {
         build: (root) => {
           const out = initStructAtPtr(root, new ObjectSize(0, 1));
-          utils.setText(0, `photo:${name}:4096x2160.avif`, out);
+          out.setText(0, `photo:${name}:4096x2160.avif`);
         },
       };
     },
@@ -85,7 +85,7 @@ function createGalleryBootstrap(): RpcCapability {
       if (ifaceId !== IFACE_GALLERY || methodId !== 0) {
         throw new RpcExceptionError("Unknown gallery method.");
       }
-      const albumName = utils.getText(0, readRootStruct(params));
+      const albumName = readRootStruct(params).getText(0);
       if (albumName === "forbidden") {
         throw new RpcExceptionError("Album access denied.");
       }
@@ -173,16 +173,16 @@ export async function runPipelined(): Promise<PipelineRunResult> {
     const gallery = client.bootstrap();
     const albumCall = gallery.call(IFACE_GALLERY, 0, (root) => {
       const s = initStructAtPtr(root, new ObjectSize(0, 1));
-      utils.setText(0, "tokyo-2026", s);
+      s.setText(0, "tokyo-2026");
     });
     const album = albumCall.pipeline(0);
     const photoCall = album.call(IFACE_ALBUM, 0, (root) => {
       const s = initStructAtPtr(root, new ObjectSize(0, 1));
-      utils.setText(0, "sunset.avif", s);
+      s.setText(0, "sunset.avif");
     });
 
     const photoRes = await photoCall.promise;
-    const photoText = utils.getText(0, readRootStruct(photoRes.content));
+    const photoText = readRootStruct(photoRes.content).getText(0);
     const albumRes = await albumCall.promise;
     photoRes.release();
     album.release();
@@ -218,17 +218,17 @@ export async function runTrueSequential(): Promise<PipelineRunResult> {
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
     const albumCall = gallery.call(IFACE_GALLERY, 0, (root) => {
       const s = initStructAtPtr(root, new ObjectSize(0, 1));
-      utils.setText(0, "tokyo-2026", s);
+      s.setText(0, "tokyo-2026");
     });
     const albumRes = await albumCall.promise;
     const album = albumRes.getCap(0);
     if (album === null) throw new Error("Missing album capability.");
     const photoCall = album.call(IFACE_ALBUM, 0, (root) => {
       const s = initStructAtPtr(root, new ObjectSize(0, 1));
-      utils.setText(0, "sunset.avif", s);
+      s.setText(0, "sunset.avif");
     });
     const photoRes = await photoCall.promise;
-    const photoText = utils.getText(0, readRootStruct(photoRes.content));
+    const photoText = readRootStruct(photoRes.content).getText(0);
     photoRes.release();
     album.release();
     albumRes.release();
@@ -269,29 +269,28 @@ export function probeCorruptedFrame(bytes: Uint8Array, packed: boolean): Corrupt
     return { ok: false, stage: "framing", summary: msg };
   }
 
-  let msg: RpcMessage;
+  let body: ReturnType<typeof readRpcMessage>;
   try {
     const decoded = decodeCapnpMessage(unpacked, { maxMessageBytes: 65_536, traversalLimitWords: 4096, nestingLimit: 32 });
-    msg = decoded.getRoot(RpcMessage);
+    body = readRpcMessage(decoded.getRootStruct());
   } catch (error) {
     const text = error instanceof CapnpFramingError ? `${error.code}: ${error.message}` : error instanceof Error ? error.message : String(error);
     return { ok: false, stage: "framing", summary: text };
   }
 
   try {
-    const which = msg.which();
-    if (which === Message_Which.CALL) {
-      const c = msg.call;
+    if (body.kind === "call") {
+      const c = body.call;
       const iface = `0x${c.interfaceId.toString(16)}`;
       const content = c.params.content;
-      const text = utils.isNull(content) ? "(null)" : utils.getText(0, readRootStruct(content));
+      const text = content.isNull() ? "(null)" : readRootStruct(content).getText(0);
       return {
         ok: true,
         stage: "accepted",
         summary: `Decoded Call(q=${c.questionId}, iface=${iface}, method=${c.methodId}, arg=${JSON.stringify(text)})`,
       };
     }
-    return { ok: true, stage: "rpc", summary: `Decoded valid RPC tag ${String(which)} (dispatched safely)` };
+    return { ok: true, stage: "rpc", summary: `Decoded valid RPC message ${body.kind} (dispatched safely)` };
   } catch (error) {
     return {
       ok: false,

@@ -6,10 +6,16 @@ import { build } from "esbuild";
 
 const root = path.resolve(import.meta.dirname, "..");
 const rawManifest: unknown = JSON.parse(readFileSync(path.join(root, "package.json"), "utf-8"));
-const pkgName = typeof rawManifest === "object"
-  && rawManifest !== null
-  && "name" in rawManifest
-  && typeof rawManifest.name === "string"
+if (typeof rawManifest !== "object" || rawManifest === null) {
+  throw new Error("Invalid package.json");
+}
+if ("dependencies" in rawManifest && rawManifest.dependencies !== undefined) {
+  const deps = rawManifest.dependencies;
+  if (typeof deps === "object" && deps !== null && Object.keys(deps).length > 0) {
+    throw new Error(`package.json must have ZERO runtime dependencies, found: ${Object.keys(deps).join(", ")}`);
+  }
+}
+const pkgName = "name" in rawManifest && typeof rawManifest.name === "string"
   ? rawManifest.name
   : "capnp-typescript";
 
@@ -17,6 +23,7 @@ const browserEntries = [
   "dist/index.js",
   "dist/framing.js",
   "dist/rpc.js",
+  "dist/vat.js",
   "dist/wire.js",
   "dist/schema.js",
   "dist/rpc-schema.js",
@@ -24,15 +31,6 @@ const browserEntries = [
   "dist/persistent.js",
   "dist/compiler.js",
 ] as const;
-
-const zeroDepEntries = new Set<string>([
-  "dist/wire.js",
-  "dist/schema.js",
-  "dist/rpc-schema.js",
-  "dist/rpc-types.js",
-  "dist/persistent.js",
-  "dist/compiler.js",
-]);
 
 for (const entry of browserEntries) {
   const result = await build({
@@ -44,11 +42,8 @@ for (const entry of browserEntries) {
     metafile: true,
   });
   for (const input of Object.keys(result.metafile.inputs)) {
-    if (input.startsWith("node:") || input.includes("/ws/")) {
+    if (input.startsWith("node:") || input.includes("/ws/") || input.includes("node_modules")) {
       throw new Error(`Browser entry ${entry} unexpectedly bundled ${input}`);
-    }
-    if (zeroDepEntries.has(entry) && input.includes("capnp-es")) {
-      throw new Error(`Zero-dep entry ${entry} unexpectedly bundled ${input}`);
     }
   }
 }
@@ -75,7 +70,6 @@ try {
         type: "module",
         dependencies: {
           [pkgName]: `file:${tarball}`,
-          "capnp-es": "^0.0.17",
         },
       },
       null,
@@ -93,10 +87,10 @@ try {
     [
       'import assert from "node:assert/strict";',
       'import { PassThrough } from "node:stream";',
-      'import { Message, ObjectSize, utils } from "capnp-es";',
-      'import { RpcConnection, encodeCapnpFrame, initStructAtPtr, memoryCapnpTransportPair, packCapnpFrame, readRootStruct, unpackCapnpFrame } from "capnp-typescript";',
+      'import { Message, ObjectSize, RpcConnection, encodeCapnpFrame, initStructAtPtr, memoryCapnpTransportPair, packCapnpFrame, readRootStruct, unpackCapnpFrame } from "capnp-typescript";',
       'import { StreamFrameDecoder } from "capnp-typescript/framing";',
       'import type { RpcCapability } from "capnp-typescript/rpc";',
+      'import { Vat, createMemoryVatCluster, joinCapabilities } from "capnp-typescript/vat";',
       'import { streamCapnpTransport } from "capnp-typescript/node";',
       'import { Message as WireMessage, ObjectSize as WireObjectSize, canonicalizeFrame } from "capnp-typescript/wire";',
       'import { encodeCodeGeneratorRequest, decodeCodeGeneratorRequest } from "capnp-typescript/schema";',
@@ -108,11 +102,11 @@ try {
       "const [a, b] = memoryCapnpTransportPair();",
       "const cap: RpcCapability = {",
       "  call: (_iface, _method, params) => {",
-      "    const text = utils.getText(0, readRootStruct(params));",
+      "    const text = readRootStruct(params).getText(0);",
       "    return {",
       "      build: (root) => {",
       "        const s = initStructAtPtr(root, new ObjectSize(0, 1));",
-      '        utils.setText(0, `ok:${text}`, s);',
+      '        s.setText(0, `ok:${text}`);',
       "      },",
       "    };",
       "  },",
@@ -122,14 +116,30 @@ try {
       "const boot = client.bootstrap();",
       "const call = boot.call(0x1n, 0, (root) => {",
       "  const s = initStructAtPtr(root, new ObjectSize(0, 1));",
-      '  utils.setText(0, "tarball", s);',
+      '  s.setText(0, "tarball");',
       "});",
       "const res = await call.promise;",
-      'assert.equal(utils.getText(0, readRootStruct(res.content)), "ok:tarball");',
+      'assert.equal(readRootStruct(res.content).getText(0), "ok:tarball");',
       "res.release();",
       "boot.release();",
       "client.close();",
       "server.close();",
+      "",
+      'const { cluster } = createMemoryVatCluster(["vat-a", "vat-b"]);',
+      'const vatB = new Vat(cluster.networkFor("vat-b"), { bootstrap: cap });',
+      'const vatA = new Vat(cluster.networkFor("vat-a"));',
+      'const vatBoot = vatA.bootstrap("vat-b");',
+      "const vatRes = await vatBoot.call(0x1n, 0, (root) => {",
+      "  const s = initStructAtPtr(root, new ObjectSize(0, 1));",
+      '  s.setText(0, "vat");',
+      "}).promise;",
+      'assert.equal(readRootStruct(vatRes.content).getText(0), "ok:vat");',
+      "vatRes.release();",
+      "vatBoot.release();",
+      "vatA.close();",
+      "vatB.close();",
+      "cluster.closeAll();",
+      'assert.equal(typeof joinCapabilities, "function");',
       "",
       "const decoder = new StreamFrameDecoder();",
       "const pt = new PassThrough();",

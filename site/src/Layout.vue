@@ -26,7 +26,6 @@ const page = usePage();
   <footer class="footer">
     <a href="https://github.com/Hebilicious/capnp-typescript/blob/main/LICENSE">MIT license</a>
     <a href="https://capnproto.org">Cap'n Proto</a>
-    <a href="https://github.com/unjs/capnp-es">capnp-es</a>
     <a href="https://github.com/Hebilicious/capnp-blood">capnp-blood</a>
   </footer>
 </template>
