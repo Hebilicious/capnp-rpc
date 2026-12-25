@@ -20,14 +20,18 @@ const browserEntries = [
   "dist/wire.js",
   "dist/schema.js",
   "dist/rpc-schema.js",
+  "dist/rpc-types.js",
   "dist/persistent.js",
+  "dist/compiler.js",
 ] as const;
 
 const zeroDepEntries = new Set<string>([
   "dist/wire.js",
   "dist/schema.js",
   "dist/rpc-schema.js",
+  "dist/rpc-types.js",
   "dist/persistent.js",
+  "dist/compiler.js",
 ]);
 
 for (const entry of browserEntries) {
@@ -98,6 +102,8 @@ try {
       'import { encodeCodeGeneratorRequest, decodeCodeGeneratorRequest } from "capnp-typescript/schema";',
       'import { encodeRpcMessage, decodeRpcMessage } from "capnp-typescript/rpc-schema";',
       'import { PERSISTENT_INTERFACE_ID, encodeSaveResults, decodeSaveResults } from "capnp-typescript/persistent";',
+      'import { compileCodeGeneratorRequest } from "capnp-typescript/compiler";',
+      'import { RemotePromise, TypedClientBase, TypedServerBase, createLocalRpcClient } from "capnp-typescript/rpc-types";',
       "",
       "const [a, b] = memoryCapnpTransportPair();",
       "const cap: RpcCapability = {",
@@ -146,6 +152,12 @@ try {
       "assert.equal(PERSISTENT_INTERFACE_ID, 0xc8cb212fcd9f5691n);",
       'const saved = decodeSaveResults(encodeSaveResults({ sturdyRef: (p) => p.setText("ref-1") }));',
       'assert.equal(saved.value.sturdyRef.getText(), "ref-1");',
+      "const emptyFiles = compileCodeGeneratorRequest(encodeCodeGeneratorRequest({ capnpVersion: { major: 1, minor: 5, micro: 0 }, nodes: [], sourceInfo: [], requestedFiles: [] }));",
+      "assert.equal(emptyFiles.length, 0);",
+      "assert.equal(typeof RemotePromise, 'function');",
+      "assert.equal(typeof TypedClientBase, 'function');",
+      "assert.equal(typeof TypedServerBase, 'function');",
+      "assert.equal(typeof createLocalRpcClient, 'function');",
       'console.log("tarball smoke ok");',
     ].join("\n"),
   );
@@ -178,6 +190,30 @@ try {
     cwd: consumerDir,
     stdio: "inherit",
   });
+  const helpOut = execFileSync(path.join(consumerDir, "node_modules/.bin/capnp-typescript"), ["--help"], {
+    cwd: consumerDir,
+    encoding: "utf-8",
+  });
+  if (!helpOut.includes("capnpc-ts")) {
+    throw new Error(`Unexpected capnp-typescript --help output:\n${helpOut}`);
+  }
+  const directBinPath = path.join(consumerDir, "node_modules", pkgName, "dist/cli.js");
+  const directBinOut = execFileSync(directBinPath, ["--help"], {
+    cwd: consumerDir,
+    encoding: "utf-8",
+  });
+  if (!directBinOut.includes("capnpc-ts")) {
+    throw new Error(`Unexpected dist/cli.js --help output:\n${directBinOut}`);
+  }
+  const pluginOutDir = path.join(consumerDir, "capnp-gen");
+  mkdirSync(pluginOutDir, { recursive: true });
+  execFileSync("capnp", ["compile", `-o${directBinPath}:${pluginOutDir}`, "testdata/addressbook.capnp"], {
+    cwd: root,
+  });
+  const generatedAddr = readFileSync(path.join(pluginOutDir, "testdata/addressbook.capnp.ts"), "utf-8");
+  if (!generatedAddr.includes("export class AddressBook")) {
+    throw new Error("capnp compile -o dist/cli.js did not emit AddressBook");
+  }
 } finally {
   rmSync(workDir, { recursive: true, force: true });
 }
