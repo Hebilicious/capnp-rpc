@@ -407,6 +407,7 @@ interface PendingAcceptRecord {
 
 interface ProvisionRecord {
   readonly key: string;
+  readonly provideQuestionKey?: string | undefined;
   readonly payload: ProvisionPayload;
   disembargoed: boolean;
   readonly resolveProvide?: (() => void) | undefined;
@@ -415,7 +416,8 @@ interface ProvisionRecord {
 }
 
 interface VatJoinBucket {
-  readonly canonicalCap: RpcCapability;
+  readonly partCount: number;
+  readonly shareLength: number;
   readonly receivedParts: Map<number, Uint8Array>;
   nextSeq: number;
 }
@@ -806,6 +808,7 @@ export class Vat {
       }
       const record: ProvisionRecord = {
         key,
+        provideQuestionKey: qKey,
         payload,
         disembargoed: false,
         resolveProvide,
@@ -816,6 +819,7 @@ export class Vat {
     } else {
       const record: ProvisionRecord = {
         key,
+        provideQuestionKey: qKey,
         payload,
         disembargoed: alreadyDisembargoed,
         resolveProvide,
@@ -900,10 +904,19 @@ export class Vat {
     if (existing !== undefined) {
       if (!embargo || existing.disembargoed) {
         this.provisions.delete(key);
+        if (existing.provideQuestionKey !== undefined) {
+          this.provideQuestionKeys.delete(existing.provideQuestionKey);
+        }
         this.disembargoedKeys.delete(key);
         existing.resolveProvide?.();
         return {
           promise: Promise.resolve(existing.payload),
+          cancel: () => {},
+        };
+      }
+      if (existing.pendingAccept !== undefined) {
+        return {
+          promise: Promise.reject(new RpcExceptionError("Duplicate Accept for provision.", RpcExceptionType.FAILED)),
           cancel: () => {},
         };
       }
@@ -923,6 +936,13 @@ export class Vat {
             rejectAccept(new RpcExceptionError("Accept canceled.", RpcExceptionType.FAILED));
           }
         },
+      };
+    }
+
+    if (this.pendingAccepts.has(key)) {
+      return {
+        promise: Promise.reject(new RpcExceptionError("Duplicate Accept for provision.", RpcExceptionType.FAILED)),
+        cancel: () => {},
       };
     }
 
@@ -977,16 +997,31 @@ export class Vat {
     canonicalCap: RpcCapability,
     keyPart: DecodedJoinKeyPart,
   ): { readonly result: RpcJoinHostResult; readonly cancel: () => void } {
+    if (
+      keyPart.partCount < 1
+      || keyPart.partNum < 0
+      || keyPart.partNum >= keyPart.partCount
+      || keyPart.share.byteLength === 0
+    ) {
+      throw new RpcExceptionError("Invalid JoinKeyPart parameters.", RpcExceptionType.FAILED);
+    }
     const objId = getCapabilityIdentityId(canonicalCap);
     const bucketKey = `${keyPart.joinId}:${bytesToHex(keyPart.keyHash)}:${objId}`;
     let bucket = this.joinBuckets.get(bucketKey);
     if (bucket === undefined) {
       bucket = {
-        canonicalCap,
+        partCount: keyPart.partCount,
+        shareLength: keyPart.share.byteLength,
         receivedParts: new Map(),
         nextSeq: 0,
       };
       this.joinBuckets.set(bucketKey, bucket);
+    } else if (
+      bucket.partCount !== keyPart.partCount
+      || bucket.shareLength !== keyPart.share.byteLength
+      || bucket.receivedParts.has(keyPart.partNum)
+    ) {
+      throw new RpcExceptionError("Conflicting or duplicate JoinKeyPart.", RpcExceptionType.FAILED);
     }
     const seq = bucket.nextSeq++;
     bucket.receivedParts.set(keyPart.partNum, keyPart.share.slice());

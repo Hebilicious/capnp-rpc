@@ -698,3 +698,11 @@ test("adversarial inputs throw typed CapnpWireError without uncaught RangeError 
   csv.setBigUint64(8, encodeCapPointer(0), true);
   expectWireError(() => Message.fromBytes(capAsStruct).getRootStruct(), "invalid-pointer");
 });
+
+test("Text preserves leading U+FEFF BOM", () => {
+  const msg = new Message();
+  const root = msg.initRootStruct(new ObjectSize(0, 1));
+  root.setText(0, "\uFEFFabc");
+  const roundTripped = Message.fromBytes(msg.toBytes()).getRootStruct().getText(0);
+  assert.equal(roundTripped, "\uFEFFabc");
+});

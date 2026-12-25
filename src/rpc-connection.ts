@@ -452,7 +452,7 @@ export async function saveCapability(
       } else if (seal instanceof Uint8Array) {
         writeSaveParams(root, { sealFor: (p) => p.setData(seal) });
       } else if (typeof seal === "string") {
-        writeSaveParams(root, { sealFor: (p) => p.setText(seal) });
+        writeSaveParams(root, { sealFor: (p) => p.setData(UTF8_ENC.encode(seal)) });
       } else {
         writeSaveParams(root, { sealFor: seal });
       }
@@ -484,17 +484,8 @@ const UTF8_ENC = new TextEncoder();
 
 function readSealOwnerBytes(ptr: Pointer): Uint8Array | undefined {
   if (ptr.isNull()) return undefined;
-  const ptrType = ptr.getPointerType();
-  if (ptrType === PointerType.LIST) {
-    const data = ptr.getData();
-    if (data.byteLength > 0 && data[data.byteLength - 1] === 0) {
-      try {
-        return UTF8_ENC.encode(ptr.getText());
-      } catch {
-        return data;
-      }
-    }
-    return data;
+  if (ptr.getPointerType() === PointerType.LIST) {
+    return ptr.getData();
   }
   return extractPointerFrame(ptr);
 }
@@ -700,6 +691,7 @@ interface QuestionEntry {
   error?: Error | undefined;
   readonly resolvedListeners: (() => void)[];
   readonly holdFinish: boolean;
+  readonly onlyPromisePipeline: boolean;
 }
 
 type QueuedAnswerOp =
@@ -772,7 +764,8 @@ interface VineProvideLink {
 }
 
 interface LocalJoinBucket {
-  readonly canonicalCap: RpcCapability;
+  readonly partCount: number;
+  readonly shareLength: number;
   readonly receivedParts: Map<number, Uint8Array>;
   nextSeq: number;
 }
@@ -1465,7 +1458,6 @@ export class RpcConnection {
           }
           return accepted;
         }
-        // Level 1/2 fallback: use the vine transparently!
         return this.createImportClientRef(vineEntry.id);
       }
     }
@@ -2553,8 +2545,28 @@ export class RpcConnection {
     const keyPart = readJoinKeyPart(keyPartPtr);
     const canonical = unwrapCapabilityIdentity(cap);
 
+    if (
+      keyPart.partCount < 1
+      || keyPart.partNum < 0
+      || keyPart.partNum >= keyPart.partCount
+      || keyPart.share.byteLength === 0
+    ) {
+      this.finishAnswerException(
+        answer,
+        new RpcExceptionError("Invalid JoinKeyPart parameters.", RpcExceptionType.FAILED),
+      );
+      return;
+    }
+
     if (this.vatHooks !== undefined) {
-      const { result, cancel } = this.vatHooks.onJoinArrival(this, canonical, keyPart);
+      let arrival: { readonly result: RpcJoinHostResult; readonly cancel: () => void };
+      try {
+        arrival = this.vatHooks.onJoinArrival(this, canonical, keyPart);
+      } catch (err) {
+        this.finishAnswerException(answer, err instanceof Error ? err : new Error(String(err)));
+        return;
+      }
+      const { result, cancel } = arrival;
       answer.onFinishCancel = cancel;
       this.finishAnswerResult(
         answer,
@@ -2581,12 +2593,30 @@ export class RpcConnection {
     const bucketKey = `${keyPart.joinId}:${bytesToHex(keyPart.keyHash)}:${objId}`;
     let bucket = this.localJoinBuckets.get(bucketKey);
     if (bucket === undefined) {
-      bucket = { canonicalCap: canonical, receivedParts: new Map(), nextSeq: 0 };
+      bucket = {
+        partCount: keyPart.partCount,
+        shareLength: keyPart.share.byteLength,
+        receivedParts: new Map(),
+        nextSeq: 0,
+      };
       this.localJoinBuckets.set(bucketKey, bucket);
+    } else if (
+      bucket.partCount !== keyPart.partCount
+      || bucket.shareLength !== keyPart.share.byteLength
+      || bucket.receivedParts.has(keyPart.partNum)
+    ) {
+      this.finishAnswerException(
+        answer,
+        new RpcExceptionError("Conflicting or duplicate JoinKeyPart.", RpcExceptionType.FAILED),
+      );
+      return;
     }
     const seq = bucket.nextSeq++;
     bucket.receivedParts.set(keyPart.partNum, keyPart.share);
     const allArrived = bucket.receivedParts.size === keyPart.partCount;
+    if (allArrived) {
+      this.localJoinBuckets.delete(bucketKey);
+    }
     const cleanupKey = bucketKey;
     answer.onFinishCancel = () => {
       this.localJoinBuckets.delete(cleanupKey);
@@ -2883,7 +2913,12 @@ export class RpcConnection {
     return ptr.getCapabilityIndex();
   }
 
-  private registerQuestion(questionId: number, sentParamExportIds: number[], holdFinish: boolean): QuestionEntry {
+  private registerQuestion(
+    questionId: number,
+    sentParamExportIds: number[],
+    holdFinish: boolean,
+    onlyPromisePipeline = false,
+  ): QuestionEntry {
     let resolveFn: (result: RpcAnswerResult) => void = () => {};
     let rejectFn: (error: Error) => void = () => {};
     const promise = new Promise<RpcAnswerResult>((resolve, reject) => {
@@ -2904,6 +2939,7 @@ export class RpcConnection {
       pipelinedPaths: [],
       resolvedListeners: [],
       holdFinish,
+      onlyPromisePipeline,
     };
     this.questions.set(questionId, entry);
     return entry;
@@ -2922,6 +2958,13 @@ export class RpcConnection {
           requireEarlyCancellationWorkaround: false,
         },
       });
+      if (entry.onlyPromisePipeline) {
+        this.questions.delete(entry.id);
+        const cancelErr = new RpcExceptionError("Call canceled.", RpcExceptionType.FAILED);
+        entry.error = cancelErr;
+        entry.reject(cancelErr);
+        for (const listener of entry.resolvedListeners) listener();
+      }
     };
 
     if (signal !== undefined) {
@@ -2962,7 +3005,8 @@ export class RpcConnection {
       return capDescriptors.length - 1;
     });
 
-    const entry = this.registerQuestion(questionId, sentExportIds, false);
+    const onlyPromisePipeline = options?.onlyPromisePipeline ?? false;
+    const entry = this.registerQuestion(questionId, sentExportIds, false, onlyPromisePipeline);
     this.sendRpcMessage({
       kind: "call",
       call: {
@@ -2977,7 +3021,7 @@ export class RpcConnection {
         sendResultsTo: { kind: "caller" },
         allowThirdPartyTailCall: options?.allowThirdPartyTailCall ?? (this.vatHooks !== undefined),
         noPromisePipelining: options?.noPromisePipelining ?? false,
-        onlyPromisePipeline: options?.onlyPromisePipeline ?? false,
+        onlyPromisePipeline,
       },
     });
     return this.makeQuestionHandle(entry, options?.signal);

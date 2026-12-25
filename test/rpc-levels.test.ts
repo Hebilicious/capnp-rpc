@@ -1619,3 +1619,182 @@ test("Level 4: Join returns null for distinct objects on the same vat and across
     cluster.closeAll();
   }
 });
+
+test("Level 2 regression: binary sealFor ending in 0x00 does not collide with UTF-8 string without NUL", async () => {
+  const IFACE = 0x9900_0000_0000_0001n;
+  const registry = new PersistentRegistry();
+  const cap = registry.register({
+    call: () => ({
+      build: (root) => {
+        initStructAtPtr(root, new ObjectSize(8, 0)).setUint32(0, 77);
+      },
+    }),
+  });
+
+  const { cluster } = createMemoryVatCluster(["server", "alice", "bob", "bob\0"]);
+  const serverVat = new Vat(cluster.networkFor("server"), { bootstrap: cap, persistentRegistry: registry });
+  const aliceVat = new Vat(cluster.networkFor("alice"));
+  const bobVat = new Vat(cluster.networkFor("bob"));
+  const bobNullVat = new Vat(cluster.networkFor("bob\0"));
+
+  try {
+    const boot = aliceVat.bootstrap("server");
+    const sealed = await saveCapability(boot, { sealFor: new Uint8Array([98, 111, 98, 0]) });
+    boot.release();
+
+    const wrongBob = bobVat.restore("server", sealed);
+    await assert.rejects(
+      wrongBob.call(IFACE, 0, (r) => { initStructAtPtr(r, new ObjectSize(0, 0)); }).promise,
+      /sealed for a different owner/u,
+    );
+    wrongBob.release();
+
+    const rightBobNull = bobNullVat.restore("server", sealed);
+    const okRes = await rightBobNull.call(IFACE, 0, (r) => { initStructAtPtr(r, new ObjectSize(0, 0)); }).promise;
+    assert.equal(readRootStruct(okRes.content).getUint32(0), 77);
+    okRes.release();
+    rightBobNull.release();
+  } finally {
+    bobNullVat.close();
+    bobVat.close();
+    aliceVat.close();
+    serverVat.close();
+    cluster.closeAll();
+  }
+});
+
+test("Level 1 regression: canceling onlyPromisePipeline call releases question without waiting for Return", async () => {
+  const [clientTransport, rawServerTransport] = memoryCapnpTransportPair();
+  const observedKinds: string[] = [];
+  rawServerTransport.onFrame((frame) => {
+    const msg = decodeRpcMessage(frame);
+    observedKinds.push(msg.body.kind);
+  });
+
+  const client = new RpcConnection(clientTransport);
+  try {
+    const boot = client.bootstrap();
+    const q = boot.call(
+      0x9900_0000_0000_0002n,
+      0,
+      (root) => { initStructAtPtr(root, new ObjectSize(0, 0)); },
+      { onlyPromisePipeline: true },
+    );
+    q.cancel();
+    await assert.rejects(q.promise, /Call canceled/u);
+    await new Promise<void>((r) => setTimeout(r, 10));
+    assert.ok(observedKinds.includes("finish"));
+    boot.release();
+  } finally {
+    client.close();
+    rawServerTransport.close();
+  }
+});
+
+test("Level 3 regression: duplicate Accept rejects cleanly without stranding the first Accept", async () => {
+  const { cluster } = createMemoryVatCluster(["carol", "bob"]);
+  const carolVat = new Vat(cluster.networkFor("carol"));
+  const bobVat = new Vat(cluster.networkFor("bob"));
+
+  try {
+    const conn = await bobVat.connect("carol");
+    const writeProv = (ptr: import("../src/wire.ts").Pointer) => {
+      const s = ptr.initStruct(new ObjectSize(0, 2));
+      s.setData(0, vatIdFromString("alice"));
+      s.setData(1, new Uint8Array([1, 2, 3, 4]));
+    };
+
+    const first = conn._sendAccept(writeProv, false);
+    const second = conn._sendAccept(writeProv, false);
+
+    await assert.rejects(second.promise, /Duplicate Accept/u);
+    first.cancel();
+    await assert.rejects(first.promise);
+  } finally {
+    bobVat.close();
+    carolVat.close();
+    cluster.closeAll();
+  }
+});
+
+test("Level 4 regression: malformed JoinKeyParts are rejected on both Vat and standalone RpcConnection", async () => {
+  const targetCap: RpcCapability = {
+    call: () => ({
+      build: (root) => { initStructAtPtr(root, new ObjectSize(0, 0)); },
+    }),
+  };
+
+  const sendRawJoin = (
+    conn: RpcConnection,
+    importId: number,
+    joinId: number,
+    partCount: number,
+    partNum: number,
+    share: Uint8Array,
+  ) => conn._sendJoin({ kind: "importedCap", id: importId }, (ptr) => {
+    const s = ptr.initStruct(new ObjectSize(8, 2));
+    s.setUint32(0, joinId);
+    s.setUint16(4, partCount);
+    s.setUint16(6, partNum);
+    s.setData(0, new Uint8Array(16).fill(0xab));
+    s.setData(1, share);
+  });
+
+  // 1) Standalone RpcConnection
+  const [a, b] = memoryCapnpTransportPair();
+  const server = new RpcConnection(b, { bootstrap: targetCap });
+  const client = new RpcConnection(a);
+  try {
+    const boot = client.bootstrap();
+    const warmup = await boot.call(0x1n, 0, (r) => { initStructAtPtr(r, new ObjectSize(0, 0)); }).promise;
+    warmup.release();
+    await assert.rejects(
+      sendRawJoin(client, 1, 42, 2, 9, new Uint8Array([1, 2, 3, 4])).promise,
+      /Invalid JoinKeyPart/u,
+    );
+    const p0 = await sendRawJoin(client, 1, 43, 2, 0, new Uint8Array([1, 2, 3, 4])).promise;
+    p0.release();
+    await assert.rejects(
+      sendRawJoin(client, 1, 43, 2, 0, new Uint8Array([5, 6, 7, 8])).promise,
+      /Conflicting or duplicate JoinKeyPart/u,
+    );
+    await assert.rejects(
+      sendRawJoin(client, 1, 43, 3, 1, new Uint8Array([5, 6, 7, 8])).promise,
+      /Conflicting or duplicate JoinKeyPart/u,
+    );
+    await assert.rejects(
+      sendRawJoin(client, 1, 43, 2, 1, new Uint8Array([5, 6])).promise,
+      /Conflicting or duplicate JoinKeyPart/u,
+    );
+    boot.release();
+  } finally {
+    client.close();
+    server.close();
+  }
+
+  // 2) Vat host
+  const { cluster } = createMemoryVatCluster(["host", "peer"]);
+  const hostVat = new Vat(cluster.networkFor("host"), { bootstrap: targetCap });
+  const peerVat = new Vat(cluster.networkFor("peer"));
+  try {
+    const conn = await peerVat.connect("host");
+    const boot = conn.bootstrap();
+    const warmup = await boot.call(0x1n, 0, (r) => { initStructAtPtr(r, new ObjectSize(0, 0)); }).promise;
+    warmup.release();
+    await assert.rejects(
+      sendRawJoin(conn, 1, 77, 2, 9, new Uint8Array([1, 2, 3, 4])).promise,
+      /Invalid JoinKeyPart/u,
+    );
+    const p0 = await sendRawJoin(conn, 1, 78, 2, 0, new Uint8Array([1, 2, 3, 4])).promise;
+    p0.release();
+    await assert.rejects(
+      sendRawJoin(conn, 1, 78, 2, 0, new Uint8Array([5, 6, 7, 8])).promise,
+      /Conflicting or duplicate JoinKeyPart/u,
+    );
+    boot.release();
+  } finally {
+    peerVat.close();
+    hostVat.close();
+    cluster.closeAll();
+  }
+});
