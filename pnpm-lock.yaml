@@ -213,27 +213,30 @@ importers:
   site:
     dependencies:
       '@vaporpress/cloudflare':
-        specifier: 0.7.0
-        version: 0.7.0(@types/node@26.6.12)(rolldown@1.6.0)(supports-color@10.2.2)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))(vue@3.6.0-rc.20(typescript@7.1.2))
+        specifier: 0.8.0
+        version: 0.8.0(@types/node@26.6.12)(rolldown@1.6.0)(supports-color@10.2.2)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))(vue@3.6.0-rc.21(typescript@7.1.2))
       capnp-typescript:
         specifier: workspace:*
         version: link:..
       vaporpress:
-        specifier: 0.7.0
-        version: 0.7.0(@types/node@26.6.12)(rolldown@1.6.0)(supports-color@10.2.2)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))(vue@3.6.0-rc.20(typescript@7.1.2))
+        specifier: 0.8.0
+        version: 0.8.0(@types/node@26.6.12)(rolldown@1.6.0)(supports-color@10.2.2)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))(vue@3.6.0-rc.21(typescript@7.1.2))
       vite:
         specifier: 8.4.6
         version: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1)
       vue:
-        specifier: 3.6.0-rc.20
-        version: 3.6.0-rc.20(typescript@7.1.2)
+        specifier: 3.6.0-rc.21
+        version: 3.6.0-rc.21(typescript@7.1.2)
     devDependencies:
-      '@fontsource/anton':
-        specifier: 5.3.1
-        version: 5.3.1
+      '@fontsource-variable/inter':
+        specifier: 6.0.0
+        version: 6.0.0
       '@fontsource/jetbrains-mono':
         specifier: 5.3.1
         version: 5.3.1
+      '@fontsource/space-grotesk':
+        specifier: 6.0.0
+        version: 6.0.0
       '@hebilicious/cssforge':
         specifier: 0.13.0
         version: 0.13.0
@@ -630,11 +633,14 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@fontsource/anton@5.3.1':
-    resolution: {integrity: sha512-pwBxmiujC534yqy9tn2AXtBTavn9tXFADurVOSJmcu6W3QFTNr4A9r+u/BP50dJBDljkByH+neXr7ISteKt0Fg==}
+  '@fontsource-variable/inter@6.0.0':
+    resolution: {integrity: sha512-sMmOXLk3u91uicB3uoUosbHxmCsVDkUmoLLWerjtW84E7GM7+l7UWnL88QpLGBu+Q+LSVGRUAke1POLzaTCFng==}
 
   '@fontsource/jetbrains-mono@5.3.1':
     resolution: {integrity: sha512-3OfoLKmS/+uhTMWUhJRlrzkw/1L0fFQ76nMa6KEa4XooF2vI1h8kFIf2G7LOt9GMiYnXWHBfFKwDjrpjqy/5bQ==}
+
+  '@fontsource/space-grotesk@6.0.0':
+    resolution: {integrity: sha512-vPGh03wfVOkIAm8FDcRx2pHdWeGcZAgMyNgs2+yPJYgKCFDtv+Dc6qJGe1yt4Iy5qD69S4GjfN8jjPdgwTRmbQ==}
 
   '@hebilicious/cssforge-unplugin@0.1.6':
     resolution: {integrity: sha512-FniSx51L9cn8KEnLWQWsl+SFSKhnKY2WSvKOF1+w/9lmSNI07J84BvxMGeYUKYnSrd5vnjYojhHjvzPuVCfetQ==}
@@ -1000,6 +1006,86 @@ packages:
   '@quansync/fs@1.1.0':
     resolution: {integrity: sha512-qAPG/t3HqML1TlN7sY/pTbEjzFVAKsMjNNMGheyDosro+kT4iw2KCUoHcVdmliwWjorm4elZbgNQyU2eD97eDg==}
 
+  '@resvg/resvg-js-android-arm-eabi@2.6.2':
+    resolution: {integrity: sha512-FrJibrAk6v29eabIPgcTUMPXiEz8ssrAk7TXxsiZzww9UTQ1Z5KAbFJs+Z0Ez+VZTYgnE5IQJqBcoSiMebtPHA==}
+    engines: {node: '>= 10'}
+    cpu: [arm]
+    os: [android]
+
+  '@resvg/resvg-js-android-arm64@2.6.2':
+    resolution: {integrity: sha512-VcOKezEhm2VqzXpcIJoITuvUS/fcjIw5NA/w3tjzWyzmvoCdd+QXIqy3FBGulWdClvp4g+IfUemigrkLThSjAQ==}
+    engines: {node: '>= 10'}
+    cpu: [arm64]
+    os: [android]
+
+  '@resvg/resvg-js-darwin-arm64@2.6.2':
+    resolution: {integrity: sha512-nmok2LnAd6nLUKI16aEB9ydMC6Lidiiq2m1nEBDR1LaaP7FGs4AJ90qDraxX+CWlVuRlvNjyYJTNv8qFjtL9+A==}
+    engines: {node: '>= 10'}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@resvg/resvg-js-darwin-x64@2.6.2':
+    resolution: {integrity: sha512-GInyZLjgWDfsVT6+SHxQVRwNzV0AuA1uqGsOAW+0th56J7Nh6bHHKXHBWzUrihxMetcFDmQMAX1tZ1fZDYSRsw==}
+    engines: {node: '>= 10'}
+    cpu: [x64]
+    os: [darwin]
+
+  '@resvg/resvg-js-linux-arm-gnueabihf@2.6.2':
+    resolution: {integrity: sha512-YIV3u/R9zJbpqTTNwTZM5/ocWetDKGsro0SWp70eGEM9eV2MerWyBRZnQIgzU3YBnSBQ1RcxRZvY/UxwESfZIw==}
+    engines: {node: '>= 10'}
+    cpu: [arm]
+    os: [linux]
+
+  '@resvg/resvg-js-linux-arm64-gnu@2.6.2':
+    resolution: {integrity: sha512-zc2BlJSim7YR4FZDQ8OUoJg5holYzdiYMeobb9pJuGDidGL9KZUv7SbiD4E8oZogtYY42UZEap7dqkkYuA91pg==}
+    engines: {node: '>= 10'}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  '@resvg/resvg-js-linux-arm64-musl@2.6.2':
+    resolution: {integrity: sha512-3h3dLPWNgSsD4lQBJPb4f+kvdOSJHa5PjTYVsWHxLUzH4IFTJUAnmuWpw4KqyQ3NA5QCyhw4TWgxk3jRkQxEKg==}
+    engines: {node: '>= 10'}
+    cpu: [arm64]
+    os: [linux]
+    libc: [musl]
+
+  '@resvg/resvg-js-linux-x64-gnu@2.6.2':
+    resolution: {integrity: sha512-IVUe+ckIerA7xMZ50duAZzwf1U7khQe2E0QpUxu5MBJNao5RqC0zwV/Zm965vw6D3gGFUl7j4m+oJjubBVoftw==}
+    engines: {node: '>= 10'}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  '@resvg/resvg-js-linux-x64-musl@2.6.2':
+    resolution: {integrity: sha512-UOf83vqTzoYQO9SZ0fPl2ZIFtNIz/Rr/y+7X8XRX1ZnBYsQ/tTb+cj9TE+KHOdmlTFBxhYzVkP2lRByCzqi4jQ==}
+    engines: {node: '>= 10'}
+    cpu: [x64]
+    os: [linux]
+    libc: [musl]
+
+  '@resvg/resvg-js-win32-arm64-msvc@2.6.2':
+    resolution: {integrity: sha512-7C/RSgCa+7vqZ7qAbItfiaAWhyRSoD4l4BQAbVDqRRsRgY+S+hgS3in0Rxr7IorKUpGE69X48q6/nOAuTJQxeQ==}
+    engines: {node: '>= 10'}
+    cpu: [arm64]
+    os: [win32]
+
+  '@resvg/resvg-js-win32-ia32-msvc@2.6.2':
+    resolution: {integrity: sha512-har4aPAlvjnLcil40AC77YDIk6loMawuJwFINEM7n0pZviwMkMvjb2W5ZirsNOZY4aDbo5tLx0wNMREp5Brk+w==}
+    engines: {node: '>= 10'}
+    cpu: [ia32]
+    os: [win32]
+
+  '@resvg/resvg-js-win32-x64-msvc@2.6.2':
+    resolution: {integrity: sha512-ZXtYhtUr5SSaBrUDq7DiyjOFJqBVL/dOBN7N/qmi/pO0IgiWW/f/ue3nbvu9joWE5aAKDoIzy/CxsY0suwGosQ==}
+    engines: {node: '>= 10'}
+    cpu: [x64]
+    os: [win32]
+
+  '@resvg/resvg-js@2.6.2':
+    resolution: {integrity: sha512-xBaJish5OeGmniDj9cW5PRa/PtmuVU3ziqrbr5xJj901ZDN4TosrVaNZpEiLZAxdfnhAe7uQ7QFWfjPe9d9K2Q==}
+    engines: {node: '>= 10'}
+
   '@rolldown/binding-android-arm-eabi@1.6.0':
     resolution: {integrity: sha512-YMjMgmqf/nk+tzo2uKPmggduG4Ep9PU55Q9neFpo1b22ptLEl0+Ojww4pPh9uFaI7En7ylfX/RUh9WU6RBGq6w==}
     engines: {node: ^20.19.0 || >=22.12.0}
@@ -1273,18 +1359,18 @@ packages:
   '@ungap/structured-clone@1.4.0':
     resolution: {integrity: sha512-1mEZtMKPM09vDmQt5y7YvmN2+DFTP7Tg0EWXdic8/C6VRnpb33e4ghisCIE3WZjsE2N8mf+QV1Zqh7ZFYLWInQ==}
 
-  '@vaporpress/acidcat@0.7.0':
-    resolution: {integrity: sha512-dIsOgJFExtjzkSfxoZxCRlp2idbKKrN9aMnprwjWk+gTJDs0bkZc3wQVvj9670xZ4gIPsfhUMfmJEtsgmM63Cw==}
+  '@vaporpress/acidcat@0.8.0':
+    resolution: {integrity: sha512-dSgsQuGjk9eWInk9qadWh6baZ5cDKqJVrboJ5J2PrvQ6l+MPyJ7dkQf2dYIcY6XjQHdnIKjv1XM6oaBb33FckQ==}
     engines: {node: '>=26'}
 
-  '@vaporpress/cloudflare@0.7.0':
-    resolution: {integrity: sha512-ObFVRI6/4A0KfspbA3tgOD+Fs4fUAfllqs4J6CDmIRHdAcYy+bSP2Ml7G59U84yChY9wfiVbyZFqBn+JGTNzIg==}
+  '@vaporpress/cloudflare@0.8.0':
+    resolution: {integrity: sha512-BXjaXOklERX0g3NyjeQbs3VYeevvI43W9OsIueCDC2JcA9tdwLd0/Vchp69qw2c3GeyvqipaHZuDYeTz0++MYw==}
     engines: {node: '>=26'}
     peerDependencies:
       vite: ^8.3.8
 
-  '@vaporpress/core@0.7.0':
-    resolution: {integrity: sha512-/9xolc31LQo3Jt1udyHtV467fSLV++0fJYaEkZKoBPFBKpT1YirGJLtfSPdb40MRjCjk2CVlBdamn5u6nxidBA==}
+  '@vaporpress/core@0.8.0':
+    resolution: {integrity: sha512-5/hFHvn27QhxooFZ6tpbJVqVJ7pKo4XC18xafIROP81KfJRyVKhisuOxxwemXkZ+yoEQY8NpZbCqWeMPLDnxHQ==}
     engines: {node: '>=26'}
     peerDependencies:
       vite: ^8.3.8
@@ -1312,8 +1398,8 @@ packages:
   '@vue/compiler-core@3.6.0-rc.17':
     resolution: {integrity: sha512-Hrvjvufaih2Z8VRRYnYelxRCdAM+wKXKL+gsZUa5NLqVQG3Y2X6NbOD2DO5JgdW2zAUOBcVIfjyTz1FJb8B3QA==}
 
-  '@vue/compiler-core@3.6.0-rc.20':
-    resolution: {integrity: sha512-0PSByStmza5H4pChDsPzPi1bFWD5ommeDRffCH2D+qf/oYnJMAqvWSVmD0bQMj/DZU4xI/xe9Rqqi82wJ2re+A==}
+  '@vue/compiler-core@3.6.0-rc.21':
+    resolution: {integrity: sha512-15u3ntwNwIXoHb6r+fm3CAqmd7FaNDWFl0LAne0y8X5R2BklXwtSbmZC+BtjrOkijN0gNAiwId7y1nn3FrntXg==}
 
   '@vue/compiler-dom@3.5.48':
     resolution: {integrity: sha512-KDOIgoJuUh6kyFpNLG7My2dqSZqlPetdjT7sFXa5WjVgWK07DlBDK17gqhb7uct/OEaxDJ9+CbQKVFbmDZiGEQ==}
@@ -1321,8 +1407,8 @@ packages:
   '@vue/compiler-dom@3.6.0-rc.17':
     resolution: {integrity: sha512-3NW+XCdfY1kKE3KdDlvJiLIZc5eKR0eHDgzZyMGxAXI3onZ3CQT2BDICfTXox4TphMBjan6RsIrjI2MupyYUBQ==}
 
-  '@vue/compiler-dom@3.6.0-rc.20':
-    resolution: {integrity: sha512-cXWZWwowUa5gsVP4kGZoQ0YS1fh6W+ITdx2wCSYIWLMR5pb0utBmOuas/vuV4uxmdVNsY7ytGB+3tZV2tv3CaA==}
+  '@vue/compiler-dom@3.6.0-rc.21':
+    resolution: {integrity: sha512-bmErY9U+Og2dUqjx4b3koAj/SBh1EUbrUnXaLN0P/FVAmoPFlybZCFIWfBu/Co8pY2dczbnZUrImg4JGSHYFfA==}
 
   '@vue/compiler-sfc@3.5.48':
     resolution: {integrity: sha512-rrjRGfB2DJ46s65ZY7dXjsxaG44inSUEemPYp06WibTFQib8+7lm/eRWuvg5eOT/8+xK/24CFKHg3nihJLvxFQ==}
@@ -1330,8 +1416,8 @@ packages:
   '@vue/compiler-sfc@3.6.0-rc.17':
     resolution: {integrity: sha512-nF1450fXWkY6FzHh9mFczbgvTja72Tt000VODtHsLxC9ccbSC3k1JVhQUcI1nK+5kCBYUDMgDilekKECQl32NA==}
 
-  '@vue/compiler-sfc@3.6.0-rc.20':
-    resolution: {integrity: sha512-jNYmJMjayhft6tyMrUCeltsuXus998tYe38FjRv8C8C4wSR3JP/cjMAtvMVqUX2z7D3yFhDsiFY0YvXL1qsWqw==}
+  '@vue/compiler-sfc@3.6.0-rc.21':
+    resolution: {integrity: sha512-XQ1DQhSIaVLcdSaFwCnus55bSs/y58MtpHC00G9GXyWqgCDi05yUaKNQckOM3GcAJwHwUSeyyPq5+pcvYHJdNg==}
 
   '@vue/compiler-ssr@3.5.48':
     resolution: {integrity: sha512-rxudMgbXZf8jf0/mUsCtEZd8i/M12aaShdDArimKTMq52saExdGsCR33yt7ylSJHwDFVF3WZp/IGnfRCAMFN1Q==}
@@ -1339,14 +1425,14 @@ packages:
   '@vue/compiler-ssr@3.6.0-rc.17':
     resolution: {integrity: sha512-+yEqgxDGZMCx6TfKYfGDRpspfoarTe5q4/ulCndAa1hwVZL7Kuat7MaFNUHd+2BpcDkYWADRjoCZ9AE2jh6ghA==}
 
-  '@vue/compiler-ssr@3.6.0-rc.20':
-    resolution: {integrity: sha512-iWHZKDN/o4NEGaoCuQa6+KSA1PHuVgLnVVYHTgjWKwwZrRfdk4DIXqAOTnOxaDDM3bo44T/EcB/CMOkmo1/gaQ==}
+  '@vue/compiler-ssr@3.6.0-rc.21':
+    resolution: {integrity: sha512-8PbwEXrUVYaHFLGv1PTz/YeS9p2WdfVqimYezUdBI8nEuS2MOtLtIqYC4Up0RmbX7ZqfvCG/+z+pHw8gD4gkxQ==}
 
   '@vue/compiler-vapor@3.6.0-rc.17':
     resolution: {integrity: sha512-F0sealHi0UNm3Q/daE/REwbk/4E+7XMiQosHiK4HnWBfP0AjomfHthz/VR8QNXmFdJQKviQJDdLFzNWg7RhP+Q==}
 
-  '@vue/compiler-vapor@3.6.0-rc.20':
-    resolution: {integrity: sha512-STkUKHG53+O9AUS5rob0O2m5RgE5HYXyNY/QZ7joxtE7hcVdcOkp5ibzJm8eJTfK1PrtRbte2Xg1mASbVVLxCw==}
+  '@vue/compiler-vapor@3.6.0-rc.21':
+    resolution: {integrity: sha512-oW46yWouMzSH0yWSco5xOC5z8tjSuCKclz1NWme71JOQNd6eU57eNPF8/ajbNn3rPVcO0Myz8YkvSEPE0W2sIw==}
 
   '@vue/devtools-api@8.2.1':
     resolution: {integrity: sha512-6u4vXBlIBAC1wMplIZgpyPn7uh/s4Bf6F5bMzvLv+EdJ0aHs/+4B7Ygv864EStQSjRbsRzTko/kUG1A1IejQ3A==}
@@ -1357,22 +1443,22 @@ packages:
   '@vue/devtools-shared@8.2.1':
     resolution: {integrity: sha512-Fkac7lUdGReh6pVOi3AYPRGe82LQqRmAfThW7RRligOAP0ZA/Z1z9XLHDM9dv34pV2HRc79DK8uKPeG2fLnA/g==}
 
-  '@vue/reactivity@3.6.0-rc.20':
-    resolution: {integrity: sha512-Njg7o/OS3pG7zw6MYU+etdxcokPRhEeANd1GRSAlVaH3LLsli4UI84lhgLQJzmAFu2wjQOafnzOZhYp0GCeMDQ==}
+  '@vue/reactivity@3.6.0-rc.21':
+    resolution: {integrity: sha512-r7UtTdLqpQdMkLWNofL+XmkOOkE2k6DCP2h0m2jRiZdq1y57Jm+w6j0y53JrovEB/pICnmC2bxgH5M6eERtQhw==}
 
-  '@vue/runtime-core@3.6.0-rc.20':
-    resolution: {integrity: sha512-FaNLszOIlu39lEhThL364x7vijCyz77eyQzCd37Sk93KOaJC11imN2LdJMB3OO0XJWc48TcNCMaPo9APuI8GjQ==}
+  '@vue/runtime-core@3.6.0-rc.21':
+    resolution: {integrity: sha512-jFIua3yjxJopBQHpjrz/LzaHnRuhklsYK0G9iFr8dTlmwgCdABvMwBb+WuDyh2/A40v3UMcBlYVozsXgYuN0YQ==}
 
-  '@vue/runtime-dom@3.6.0-rc.20':
-    resolution: {integrity: sha512-mJu8lEnSouOwFMO8CY10Ovxp4Q0EN23zqmlbofC3p7UFEIbENy6Aq80ip8T9cNq9ShIJ/crB3ETUyXAMOWKrrA==}
+  '@vue/runtime-dom@3.6.0-rc.21':
+    resolution: {integrity: sha512-USvO2HCTa/LXghZcYbDrnpbtGKSI7ZXEuiaLd6hf+fRHQf5PsS3wqVAGRE4IJJ+cwFL9KdAHC6KXFtqtewMHAQ==}
 
-  '@vue/runtime-vapor@3.6.0-rc.20':
-    resolution: {integrity: sha512-RyGP+oXozCJf/lxQN/6FEm/M3WMwY41ZLMjikg1Y4Moy7Yxr2oaAWVTifr2TRheE7sZCG759+zKwJ7G81c77PA==}
+  '@vue/runtime-vapor@3.6.0-rc.21':
+    resolution: {integrity: sha512-g4oDLpVyTLB6rsroe/M0+4rAGkudPu/9CeuuhK9w4YtQXhuIAb+GfjyTaFA2eowPlMGja+6DSX022tTZTEsm6A==}
     peerDependencies:
-      '@vue/runtime-dom': 3.6.0-rc.20
+      '@vue/runtime-dom': 3.6.0-rc.21
 
-  '@vue/server-renderer@3.6.0-rc.20':
-    resolution: {integrity: sha512-eu3OG2FZLAeYSLHbOs1lHTrpi8ONk4LsH5jeb9kchXck1kbqutnQOWuQmKTpZGWkHfsBv3VdYinNePqeqYy7Dw==}
+  '@vue/server-renderer@3.6.0-rc.21':
+    resolution: {integrity: sha512-Hnv+gATDrrIHlqgOsxjYh7OrX8bR++X9o4A/ELpMTZQ8seynpOHxt1RquK8DUUW2n2WpSrrrpJdAfmdGvN/ttw==}
 
   '@vue/shared@3.5.48':
     resolution: {integrity: sha512-ikUHOOKXU+tw2kbPWqEh++rIOXac/ruO7RCEn+iQV0QrtwZUTdBrfmx+i54QyNXLMx5FKxtXcX8jJolwA1WVgw==}
@@ -1380,8 +1466,8 @@ packages:
   '@vue/shared@3.6.0-rc.17':
     resolution: {integrity: sha512-6KU7KUWILSkhzL5Um2ij+nG7OIm/1beHWvqXybStQxRmStYMotE5c+Q1IMfS5ltSbnlKeqI+JBcHCodWRMkHlQ==}
 
-  '@vue/shared@3.6.0-rc.20':
-    resolution: {integrity: sha512-dAMZLNqx+p0kcewHeoDQFj6oYxATJj/vQUq59mWb9lY79rh1xSc92dew2w7Wn/Ab0F/SepLVq6AGEhmJ/wBufA==}
+  '@vue/shared@3.6.0-rc.21':
+    resolution: {integrity: sha512-1NGA+BDk4ZBCrZnB/00H8+5jBc2O7zoibRyq+9PBSxtC5c7GuTIdZotFtW2rw9DxsNtmqsl8Dpf4GPyg11f96w==}
 
   '@yuku-toolchain/darwin-arm64@0.30.2':
     resolution: {integrity: sha512-OiAT1wBr+OE73Z4Q95CysZUwMhKPxhdJ5HpdmsUSjtbttTxgjebQb7KJFp6o4Zw0tkSDXkKLjnu8PajmG5aUdg==}
@@ -2173,8 +2259,8 @@ packages:
   utopia-core@1.6.0:
     resolution: {integrity: sha512-1t74XWRugoMxwbPufCBlBRBfp4ebwXh9dLRoEEywAroO3prOQUyGykX4G4o5kHyX5PbfB3Zly1AjP2epeq6ycA==}
 
-  vaporpress@0.7.0:
-    resolution: {integrity: sha512-MecMDjHRUNqsKhDdHHSuNSc7VSlnSx2BABorVbWMPFjoFnfC7N/QZ7dbeze3Fo/eD0ltbqnOVzaMhMUSKUbDXA==}
+  vaporpress@0.8.0:
+    resolution: {integrity: sha512-FpfhCm90vvphEA+GLGMS2l1T108QMKdn6d1bzjVcb8aSRMxwDPXvitUlrv7E8kiHdkviIbtSHG6dq5dDUY1Acg==}
     engines: {node: '>=26'}
     peerDependencies:
       vite: ^8.3.8
@@ -2254,8 +2340,8 @@ packages:
       vite:
         optional: true
 
-  vue@3.6.0-rc.20:
-    resolution: {integrity: sha512-wxC5O5B0Ct+xWOC6eqsGzrpnQIuMxHxDJyqJTpJOVS4KY8dlAX4y+Wd4u0IW3tOTlaBmBD7eXPhQJy5VaHHLcw==}
+  vue@3.6.0-rc.21:
+    resolution: {integrity: sha512-c9cNxsyUj7FG/kzbpAoIdnBMuNT6mhk3sgxluM3I+bEi5bkeiJLOXp/V4ZYDkS/PaYQs/rcWZitP6VCC/IZCYw==}
     peerDependencies:
       typescript: '*'
     peerDependenciesMeta:
@@ -2267,6 +2353,10 @@ packages:
 
   webpack-virtual-modules@0.6.2:
     resolution: {integrity: sha512-66/V2i5hQanC51vBQKPH4aI8NMAcBW59FVBs+rC7eGHupMyfn34q7rZIE+ETlJ+XTevqfUhVVBgSUNSW2flEUQ==}
+
+  woff2-encoder@2.0.0:
+    resolution: {integrity: sha512-wH1rcskczCP5+BJABM88aM3hoEX1VUW6U+Ksx/7bmXvctWGqF+O/YQdC6vWQ7lJS7ny21a0MkAqcZyOP2O8CAg==}
+    engines: {node: '>= 18.x'}
 
   workerd@1.20261127.1:
     resolution: {integrity: sha512-0iiH4PRpbGnXCh9MWYczOWciw6d0ddFZ1W/I/W8qCRS2oZSNv6swptZ/n1U5pJRyrYaO9Eh6oo3Kc7+iPix4hg==}
@@ -2609,9 +2699,11 @@ snapshots:
   '@esbuild/win32-x64@0.28.2':
     optional: true
 
-  '@fontsource/anton@5.3.1': {}
+  '@fontsource-variable/inter@6.0.0': {}
 
   '@fontsource/jetbrains-mono@5.3.1': {}
+
+  '@fontsource/space-grotesk@6.0.0': {}
 
   '@hebilicious/cssforge-unplugin@0.1.6(esbuild@0.28.2)(rolldown@1.6.0)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))':
     dependencies:
@@ -2867,6 +2959,57 @@ snapshots:
     dependencies:
       quansync: 1.0.0
 
+  '@resvg/resvg-js-android-arm-eabi@2.6.2':
+    optional: true
+
+  '@resvg/resvg-js-android-arm64@2.6.2':
+    optional: true
+
+  '@resvg/resvg-js-darwin-arm64@2.6.2':
+    optional: true
+
+  '@resvg/resvg-js-darwin-x64@2.6.2':
+    optional: true
+
+  '@resvg/resvg-js-linux-arm-gnueabihf@2.6.2':
+    optional: true
+
+  '@resvg/resvg-js-linux-arm64-gnu@2.6.2':
+    optional: true
+
+  '@resvg/resvg-js-linux-arm64-musl@2.6.2':
+    optional: true
+
+  '@resvg/resvg-js-linux-x64-gnu@2.6.2':
+    optional: true
+
+  '@resvg/resvg-js-linux-x64-musl@2.6.2':
+    optional: true
+
+  '@resvg/resvg-js-win32-arm64-msvc@2.6.2':
+    optional: true
+
+  '@resvg/resvg-js-win32-ia32-msvc@2.6.2':
+    optional: true
+
+  '@resvg/resvg-js-win32-x64-msvc@2.6.2':
+    optional: true
+
+  '@resvg/resvg-js@2.6.2':
+    optionalDependencies:
+      '@resvg/resvg-js-android-arm-eabi': 2.6.2
+      '@resvg/resvg-js-android-arm64': 2.6.2
+      '@resvg/resvg-js-darwin-arm64': 2.6.2
+      '@resvg/resvg-js-darwin-x64': 2.6.2
+      '@resvg/resvg-js-linux-arm-gnueabihf': 2.6.2
+      '@resvg/resvg-js-linux-arm64-gnu': 2.6.2
+      '@resvg/resvg-js-linux-arm64-musl': 2.6.2
+      '@resvg/resvg-js-linux-x64-gnu': 2.6.2
+      '@resvg/resvg-js-linux-x64-musl': 2.6.2
+      '@resvg/resvg-js-win32-arm64-msvc': 2.6.2
+      '@resvg/resvg-js-win32-ia32-msvc': 2.6.2
+      '@resvg/resvg-js-win32-x64-msvc': 2.6.2
+
   '@rolldown/binding-android-arm-eabi@1.6.0':
     optional: true
 
@@ -3025,10 +3168,10 @@ snapshots:
 
   '@ungap/structured-clone@1.4.0': {}
 
-  '@vaporpress/acidcat@0.7.0(@types/node@26.6.12)(rolldown@1.6.0)(supports-color@10.2.2)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))(vue@3.6.0-rc.20(typescript@7.1.2))':
+  '@vaporpress/acidcat@0.8.0(@types/node@26.6.12)(rolldown@1.6.0)(supports-color@10.2.2)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))(vue@3.6.0-rc.21(typescript@7.1.2))':
     dependencies:
       '@acid-cat/core-ts': 0.27.2
-      '@vaporpress/core': 0.7.0(@types/node@26.6.12)(rolldown@1.6.0)(supports-color@10.2.2)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))(vue@3.6.0-rc.20(typescript@7.1.2))
+      '@vaporpress/core': 0.8.0(@types/node@26.6.12)(rolldown@1.6.0)(supports-color@10.2.2)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))(vue@3.6.0-rc.21(typescript@7.1.2))
       yaml: 2.9.1
       zod: 4.6.7
     transitivePeerDependencies:
@@ -3047,9 +3190,9 @@ snapshots:
       - vue
       - webpack
 
-  '@vaporpress/cloudflare@0.7.0(@types/node@26.6.12)(rolldown@1.6.0)(supports-color@10.2.2)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))(vue@3.6.0-rc.20(typescript@7.1.2))':
+  '@vaporpress/cloudflare@0.8.0(@types/node@26.6.12)(rolldown@1.6.0)(supports-color@10.2.2)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))(vue@3.6.0-rc.21(typescript@7.1.2))':
     dependencies:
-      '@vaporpress/core': 0.7.0(@types/node@26.6.12)(rolldown@1.6.0)(supports-color@10.2.2)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))(vue@3.6.0-rc.20(typescript@7.1.2))
+      '@vaporpress/core': 0.8.0(@types/node@26.6.12)(rolldown@1.6.0)(supports-color@10.2.2)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))(vue@3.6.0-rc.21(typescript@7.1.2))
       cf: 1.0.0-rc.7(@types/node@26.6.12)
       vite: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1)
     transitivePeerDependencies:
@@ -3070,9 +3213,10 @@ snapshots:
       - vue
       - webpack
 
-  '@vaporpress/core@0.7.0(@types/node@26.6.12)(rolldown@1.6.0)(supports-color@10.2.2)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))(vue@3.6.0-rc.20(typescript@7.1.2))':
+  '@vaporpress/core@0.8.0(@types/node@26.6.12)(rolldown@1.6.0)(supports-color@10.2.2)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))(vue@3.6.0-rc.21(typescript@7.1.2))':
     dependencies:
-      '@vitejs/plugin-vue': 6.0.11(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))(vue@3.6.0-rc.20(typescript@7.1.2))
+      '@resvg/resvg-js': 2.6.2
+      '@vitejs/plugin-vue': 6.0.11(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))(vue@3.6.0-rc.21(typescript@7.1.2))
       '@vue/compiler-sfc': 3.6.0-rc.17
       esbuild: 0.28.2
       hast-util-from-html: 2.0.3
@@ -3083,8 +3227,9 @@ snapshots:
       satteri: 0.11.7
       sharp: 0.35.5(@types/node@26.6.12)
       vite: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1)
-      vue: 3.6.0-rc.20(typescript@7.1.2)
-      vue-router: 5.5.1(@vue/compiler-sfc@3.6.0-rc.17)(esbuild@0.28.2)(rolldown@1.6.0)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))(vue@3.6.0-rc.20(typescript@7.1.2))
+      vue: 3.6.0-rc.21(typescript@7.1.2)
+      vue-router: 5.5.1(@vue/compiler-sfc@3.6.0-rc.17)(esbuild@0.28.2)(rolldown@1.6.0)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))(vue@3.6.0-rc.21(typescript@7.1.2))
+      woff2-encoder: 2.0.0
       yaml: 2.9.1
     transitivePeerDependencies:
       - '@farmfe/core'
@@ -3100,13 +3245,13 @@ snapshots:
       - unloader
       - webpack
 
-  '@vitejs/plugin-vue@6.0.11(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))(vue@3.6.0-rc.20(typescript@7.1.2))':
+  '@vitejs/plugin-vue@6.0.11(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))(vue@3.6.0-rc.21(typescript@7.1.2))':
     dependencies:
       '@rolldown/pluginutils': 1.1.2
       vite: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1)
-      vue: 3.6.0-rc.20(typescript@7.1.2)
+      vue: 3.6.0-rc.21(typescript@7.1.2)
 
-  '@vue-macros/common@3.1.4(vue@3.6.0-rc.20(typescript@7.1.2))':
+  '@vue-macros/common@3.1.4(vue@3.6.0-rc.21(typescript@7.1.2))':
     dependencies:
       '@vue/compiler-sfc': 3.5.48
       ast-kit: 2.2.0
@@ -3114,7 +3259,7 @@ snapshots:
       magic-string-ast: 1.0.3
       unplugin-utils: 0.3.2
     optionalDependencies:
-      vue: 3.6.0-rc.20(typescript@7.1.2)
+      vue: 3.6.0-rc.21(typescript@7.1.2)
 
   '@vue/compiler-core@3.5.48':
     dependencies:
@@ -3132,10 +3277,10 @@ snapshots:
       estree-walker: 2.0.2
       source-map-js: 1.3.0
 
-  '@vue/compiler-core@3.6.0-rc.20':
+  '@vue/compiler-core@3.6.0-rc.21':
     dependencies:
       '@babel/parser': 7.29.21
-      '@vue/shared': 3.6.0-rc.20
+      '@vue/shared': 3.6.0-rc.21
       entities: 7.0.1
       estree-walker: 2.0.2
       source-map-js: 1.3.0
@@ -3150,10 +3295,10 @@ snapshots:
       '@vue/compiler-core': 3.6.0-rc.17
       '@vue/shared': 3.6.0-rc.17
 
-  '@vue/compiler-dom@3.6.0-rc.20':
+  '@vue/compiler-dom@3.6.0-rc.21':
     dependencies:
-      '@vue/compiler-core': 3.6.0-rc.20
-      '@vue/shared': 3.6.0-rc.20
+      '@vue/compiler-core': 3.6.0-rc.21
+      '@vue/shared': 3.6.0-rc.21
 
   '@vue/compiler-sfc@3.5.48':
     dependencies:
@@ -3180,14 +3325,14 @@ snapshots:
       postcss: 8.5.35
       source-map-js: 1.3.0
 
-  '@vue/compiler-sfc@3.6.0-rc.20':
+  '@vue/compiler-sfc@3.6.0-rc.21':
     dependencies:
       '@babel/parser': 7.29.21
-      '@vue/compiler-core': 3.6.0-rc.20
-      '@vue/compiler-dom': 3.6.0-rc.20
-      '@vue/compiler-ssr': 3.6.0-rc.20
-      '@vue/compiler-vapor': 3.6.0-rc.20
-      '@vue/shared': 3.6.0-rc.20
+      '@vue/compiler-core': 3.6.0-rc.21
+      '@vue/compiler-dom': 3.6.0-rc.21
+      '@vue/compiler-ssr': 3.6.0-rc.21
+      '@vue/compiler-vapor': 3.6.0-rc.21
+      '@vue/shared': 3.6.0-rc.21
       estree-walker: 2.0.2
       magic-string: 0.30.21
       postcss: 8.5.35
@@ -3203,10 +3348,10 @@ snapshots:
       '@vue/compiler-dom': 3.6.0-rc.17
       '@vue/shared': 3.6.0-rc.17
 
-  '@vue/compiler-ssr@3.6.0-rc.20':
+  '@vue/compiler-ssr@3.6.0-rc.21':
     dependencies:
-      '@vue/compiler-dom': 3.6.0-rc.20
-      '@vue/shared': 3.6.0-rc.20
+      '@vue/compiler-dom': 3.6.0-rc.21
+      '@vue/shared': 3.6.0-rc.21
 
   '@vue/compiler-vapor@3.6.0-rc.17':
     dependencies:
@@ -3216,11 +3361,11 @@ snapshots:
       estree-walker: 2.0.2
       source-map-js: 1.3.0
 
-  '@vue/compiler-vapor@3.6.0-rc.20':
+  '@vue/compiler-vapor@3.6.0-rc.21':
     dependencies:
       '@babel/parser': 7.29.21
-      '@vue/compiler-dom': 3.6.0-rc.20
-      '@vue/shared': 3.6.0-rc.20
+      '@vue/compiler-dom': 3.6.0-rc.21
+      '@vue/shared': 3.6.0-rc.21
       estree-walker: 2.0.2
       source-map-js: 1.3.0
 
@@ -3237,39 +3382,39 @@ snapshots:
 
   '@vue/devtools-shared@8.2.1': {}
 
-  '@vue/reactivity@3.6.0-rc.20':
+  '@vue/reactivity@3.6.0-rc.21':
     dependencies:
-      '@vue/shared': 3.6.0-rc.20
+      '@vue/shared': 3.6.0-rc.21
 
-  '@vue/runtime-core@3.6.0-rc.20':
+  '@vue/runtime-core@3.6.0-rc.21':
     dependencies:
-      '@vue/reactivity': 3.6.0-rc.20
-      '@vue/shared': 3.6.0-rc.20
+      '@vue/reactivity': 3.6.0-rc.21
+      '@vue/shared': 3.6.0-rc.21
 
-  '@vue/runtime-dom@3.6.0-rc.20':
+  '@vue/runtime-dom@3.6.0-rc.21':
     dependencies:
-      '@vue/reactivity': 3.6.0-rc.20
-      '@vue/runtime-core': 3.6.0-rc.20
-      '@vue/shared': 3.6.0-rc.20
+      '@vue/reactivity': 3.6.0-rc.21
+      '@vue/runtime-core': 3.6.0-rc.21
+      '@vue/shared': 3.6.0-rc.21
       csstype: 3.2.4
 
-  '@vue/runtime-vapor@3.6.0-rc.20(@vue/runtime-dom@3.6.0-rc.20)':
+  '@vue/runtime-vapor@3.6.0-rc.21(@vue/runtime-dom@3.6.0-rc.21)':
     dependencies:
-      '@vue/reactivity': 3.6.0-rc.20
-      '@vue/runtime-dom': 3.6.0-rc.20
-      '@vue/shared': 3.6.0-rc.20
+      '@vue/reactivity': 3.6.0-rc.21
+      '@vue/runtime-dom': 3.6.0-rc.21
+      '@vue/shared': 3.6.0-rc.21
 
-  '@vue/server-renderer@3.6.0-rc.20':
+  '@vue/server-renderer@3.6.0-rc.21':
     dependencies:
-      '@vue/compiler-ssr': 3.6.0-rc.20
-      '@vue/runtime-dom': 3.6.0-rc.20
-      '@vue/shared': 3.6.0-rc.20
+      '@vue/compiler-ssr': 3.6.0-rc.21
+      '@vue/runtime-dom': 3.6.0-rc.21
+      '@vue/shared': 3.6.0-rc.21
 
   '@vue/shared@3.5.48': {}
 
   '@vue/shared@3.6.0-rc.17': {}
 
-  '@vue/shared@3.6.0-rc.20': {}
+  '@vue/shared@3.6.0-rc.21': {}
 
   '@yuku-toolchain/darwin-arm64@0.30.2':
     optional: true
@@ -4255,12 +4400,12 @@ snapshots:
 
   utopia-core@1.6.0: {}
 
-  vaporpress@0.7.0(@types/node@26.6.12)(rolldown@1.6.0)(supports-color@10.2.2)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))(vue@3.6.0-rc.20(typescript@7.1.2)):
+  vaporpress@0.8.0(@types/node@26.6.12)(rolldown@1.6.0)(supports-color@10.2.2)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))(vue@3.6.0-rc.21(typescript@7.1.2)):
     dependencies:
-      '@vaporpress/acidcat': 0.7.0(@types/node@26.6.12)(rolldown@1.6.0)(supports-color@10.2.2)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))(vue@3.6.0-rc.20(typescript@7.1.2))
-      '@vaporpress/core': 0.7.0(@types/node@26.6.12)(rolldown@1.6.0)(supports-color@10.2.2)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))(vue@3.6.0-rc.20(typescript@7.1.2))
+      '@vaporpress/acidcat': 0.8.0(@types/node@26.6.12)(rolldown@1.6.0)(supports-color@10.2.2)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))(vue@3.6.0-rc.21(typescript@7.1.2))
+      '@vaporpress/core': 0.8.0(@types/node@26.6.12)(rolldown@1.6.0)(supports-color@10.2.2)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))(vue@3.6.0-rc.21(typescript@7.1.2))
       vite: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1)
-      vue: 3.6.0-rc.20(typescript@7.1.2)
+      vue: 3.6.0-rc.21(typescript@7.1.2)
     transitivePeerDependencies:
       - '@farmfe/core'
       - '@pinia/colada'
@@ -4306,9 +4451,9 @@ snapshots:
       napi-windows-process-start-time: 0.1.0
       yaml: 2.9.1
 
-  vue-router@5.5.1(@vue/compiler-sfc@3.6.0-rc.17)(esbuild@0.28.2)(rolldown@1.6.0)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))(vue@3.6.0-rc.20(typescript@7.1.2)):
+  vue-router@5.5.1(@vue/compiler-sfc@3.6.0-rc.17)(esbuild@0.28.2)(rolldown@1.6.0)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))(vue@3.6.0-rc.21(typescript@7.1.2)):
     dependencies:
-      '@vue-macros/common': 3.1.4(vue@3.6.0-rc.20(typescript@7.1.2))
+      '@vue-macros/common': 3.1.4(vue@3.6.0-rc.21(typescript@7.1.2))
       '@vue/devtools-api': 8.2.1
       ast-walker-scope: 0.10.0
       chokidar: 6.0.1
@@ -4324,7 +4469,7 @@ snapshots:
       tinyglobby: 0.2.17
       unplugin: 3.8.0(esbuild@0.28.2)(rolldown@1.6.0)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))
       unplugin-utils: 0.3.2
-      vue: 3.6.0-rc.20(typescript@7.1.2)
+      vue: 3.6.0-rc.21(typescript@7.1.2)
     optionalDependencies:
       '@vue/compiler-sfc': 3.6.0-rc.17
       vite: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1)
@@ -4339,20 +4484,22 @@ snapshots:
       - unloader
       - webpack
 
-  vue@3.6.0-rc.20(typescript@7.1.2):
+  vue@3.6.0-rc.21(typescript@7.1.2):
     dependencies:
-      '@vue/compiler-dom': 3.6.0-rc.20
-      '@vue/compiler-sfc': 3.6.0-rc.20
-      '@vue/runtime-dom': 3.6.0-rc.20
-      '@vue/runtime-vapor': 3.6.0-rc.20(@vue/runtime-dom@3.6.0-rc.20)
-      '@vue/server-renderer': 3.6.0-rc.20
-      '@vue/shared': 3.6.0-rc.20
+      '@vue/compiler-dom': 3.6.0-rc.21
+      '@vue/compiler-sfc': 3.6.0-rc.21
+      '@vue/runtime-dom': 3.6.0-rc.21
+      '@vue/runtime-vapor': 3.6.0-rc.21(@vue/runtime-dom@3.6.0-rc.21)
+      '@vue/server-renderer': 3.6.0-rc.21
+      '@vue/shared': 3.6.0-rc.21
     optionalDependencies:
       typescript: 7.1.2
 
   web-namespaces@2.0.1: {}
 
   webpack-virtual-modules@0.6.2: {}
+
+  woff2-encoder@2.0.0: {}
 
   workerd@1.20261127.1:
     optionalDependencies:

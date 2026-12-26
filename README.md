@@ -5,12 +5,12 @@
 </p>
 
 <p align="center">
-  <a href="https://capnp-typescript.hebilicious.workers.dev"><img alt="Documentation" src="https://img.shields.io/badge/docs-capnp--typescript-0ea5e9?labelColor=080b12"></a>
-  <a href="https://github.com/Hebilicious/capnp-typescript/actions/workflows/ci.yml"><img alt="CI status" src="https://img.shields.io/github/actions/workflow/status/Hebilicious/capnp-typescript/ci.yml?branch=main&label=CI&labelColor=080b12"></a>
-  <a href="https://www.npmjs.com/package/capnp-typescript"><img alt="npm version" src="https://img.shields.io/npm/v/capnp-typescript?color=0ea5e9&labelColor=080b12"></a>
-  <a href="https://capnp-typescript.hebilicious.workers.dev/docs/#package-entries"><img alt="Browser and Node ESM" src="https://img.shields.io/badge/runtime-Browser%20%2B%20Node%20ESM-0ea5e9?labelColor=080b12"></a>
-  <a href="https://capnp-typescript.hebilicious.workers.dev/docs/#reference-interop"><img alt="Tested against C++ capnp" src="https://img.shields.io/badge/interop-C%2B%2B%20capnp-0ea5e9?labelColor=080b12"></a>
-  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/Hebilicious/capnp-typescript?color=0ea5e9&labelColor=080b12"></a>
+  <a href="https://capnp-typescript.hebilicious.workers.dev"><img alt="Documentation" src="https://img.shields.io/badge/docs-capnp--typescript-1554ef?labelColor=0b1c3b"></a>
+  <a href="https://github.com/Hebilicious/capnp-typescript/actions/workflows/ci.yml"><img alt="CI status" src="https://img.shields.io/github/actions/workflow/status/Hebilicious/capnp-typescript/ci.yml?branch=main&label=CI&labelColor=0b1c3b"></a>
+  <a href="https://www.npmjs.com/package/capnp-typescript"><img alt="npm version" src="https://img.shields.io/npm/v/capnp-typescript?color=1554ef&labelColor=0b1c3b"></a>
+  <a href="https://capnp-typescript.hebilicious.workers.dev/docs/#package-entries"><img alt="Browser and Node ESM" src="https://img.shields.io/badge/runtime-Browser%20%2B%20Node%20ESM-1554ef?labelColor=0b1c3b"></a>
+  <a href="https://capnp-typescript.hebilicious.workers.dev/docs/reference/#c-capnp-interop"><img alt="Tested against C++ capnp" src="https://img.shields.io/badge/interop-C%2B%2B%20capnp-1554ef?labelColor=0b1c3b"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/Hebilicious/capnp-typescript?color=1554ef&labelColor=0b1c3b"></a>
 </p>
 
 # capnp-typescript

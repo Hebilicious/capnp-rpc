@@ -5,22 +5,22 @@ export default defineConfig({
     palette: { value: {} },
     theme: {
       value: {
-        dark: {
+        light: {
           value: {
             site: {
               value: {
-                background: "#080b12",
-                surface: "#101622",
-                line: "#243044",
-                paper: "#eef4fc",
-                text: "#c6d3e6",
-                muted: "#8797b2",
-                accent: "#38bdf8",
-                ink: "#0ea5e9",
-                link: "#7dd3fc",
-                amber: "#fbbf24",
-                emerald: "#34d399",
-                rose: "#fb7185",
+                background: "#f8fbff",
+                surface: "#ffffff",
+                line: "#cbd8ed",
+                ink: "#0b1c3b",
+                text: "#293e5e",
+                muted: "#526582",
+                accent: "#1554ef",
+                link: "#1246ce",
+                orange: "#ff702f",
+                panel: "#0b1c3b",
+                signal: "#75dfff",
+                amber: "#ffab69",
               },
               settings: { variantNameOnly: true },
             },

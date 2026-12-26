@@ -5,6 +5,7 @@ import { cloudflare } from "@vaporpress/cloudflare";
 import { defineConfig } from "vite";
 import { siteFiles, vaporpress } from "vaporpress/vite";
 import { highlight } from "./src/highlight.ts";
+import { socialCard } from "./src/social-card.ts";
 
 const path = (file: string) => fileURLToPath(new URL(file, import.meta.url));
 
@@ -33,9 +34,19 @@ export default defineConfig({
         highlight,
         transformSource: (source) => Object.entries(inserts).reduce((text, [name, value]) => text.replaceAll(name, value), source),
       },
-      headHtml: '<meta name="color-scheme" content="dark"><meta name="theme-color" content="#080b12"><link rel="icon" href="/favicon.svg" type="image/svg+xml">',
+      headHtml: '<meta name="color-scheme" content="light"><meta name="theme-color" content="#f8fbff"><link rel="icon" href="/favicon.svg" type="image/svg+xml">',
       plugins: [
-        siteFiles({ strict: true, cards: false, image: "src/card-image.ts" }),
+        siteFiles({
+          strict: true,
+          cards: true,
+          fonts: [
+            "node_modules/@fontsource/space-grotesk/files/space-grotesk-latin-700-normal.woff2",
+            "node_modules/@fontsource/space-grotesk/files/space-grotesk-latin-400-normal.woff2",
+            "node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-600-normal.woff2",
+          ],
+          card: socialCard,
+          llmsSections: { "/docs/": "Documentation" },
+        }),
         cloudflare({ worker: { name: "capnp-typescript", compatibilityDate: "2026-12-01", workersDev: true } }),
       ],
     }),

@@ -1,102 +1,126 @@
-<script setup lang="ts">
-import { onMounted, ref } from "vue";
-import { runPipelined, runTrueSequential } from "../wire.ts";
-import type { PipelineRunResult } from "../wire.ts";
+<script setup lang="ts" vapor>
+import { onMounted, onUnmounted, ref, shallowRef, watch } from "vue";
+import { runPipelined, runTrueSequential, type PipelineRunResult } from "../wire.ts";
 
-const latencyMs = ref(60);
-const running = ref(false);
-const seqResult = ref<PipelineRunResult | null>(null);
-const pipeResult = ref<PipelineRunResult | null>(null);
-const seqStep = ref(0);
-const pipeStep = ref(0);
-
-async function runRace(): Promise<void> {
-  if (running.value) return;
-  running.value = true;
-  seqStep.value = 0;
-  pipeStep.value = 0;
-
-  const [seq, pipe] = await Promise.all([
-    runTrueSequential(),
-    runPipelined(),
-  ]);
-  seqResult.value = seq;
-  pipeResult.value = pipe;
-
-  const stepDelay = Math.max(80, Math.min(400, latencyMs.value * 3));
-  const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-
-  const pipeAnim = (async () => {
-    await wait(stepDelay);
-    pipeStep.value = 1;
-  })();
-
-  const seqAnim = (async () => {
-    await wait(stepDelay);
-    seqStep.value = 1;
-    await wait(stepDelay);
-    seqStep.value = 2;
-    await wait(stepDelay);
-    seqStep.value = 3;
-  })();
-
-  await Promise.all([pipeAnim, seqAnim]);
-  running.value = false;
+type Mode = PipelineRunResult["mode"];
+interface Flight {
+  id: number;
+  mode: Mode;
+  start: number;
+  duration: number;
+  trips: number;
 }
 
-onMounted(() => {
-  void runRace();
+const album = defineModel<string>("album", { required: true });
+const latency = ref(60);
+const presets = [[10, "Local"], [60, "Regional"], [180, "Ocean"]] as const;
+const modes = ["sequential", "pipelined"] as const;
+const steps = ["Bootstrap", "openAlbum", "readPhoto"];
+const results = ref<Partial<Record<Mode, PipelineRunResult>>>({});
+const pulses = shallowRef<{ id: number; mode: Mode; left: string; top: string }[]>([]);
+let flights: Flight[] = [];
+let serial = 0;
+let frame = 0;
+let disposed = false;
+
+function trips(mode: Mode): number {
+  return results.value[mode]?.roundTrips ?? (mode === "sequential" ? 3 : 1);
+}
+
+function animate(now: number): void {
+  flights = flights.filter((flight) => now - flight.start < flight.duration * flight.trips);
+  pulses.value = flights.map(({ id, mode, start, duration }) => {
+    const elapsed = Math.max(0, now - start) / duration;
+    const gate = Math.floor(elapsed);
+    const progress = elapsed - gate;
+    const sequential = mode === "sequential";
+    const x = sequential ? (gate + Math.min(progress / 0.78, 1)) / 3 : progress;
+    const y = sequential ? gate + Math.max(0, (progress - 0.88) / 0.12) : 0;
+    return { id, mode, left: `${100 * x}%`, top: `${20 * Math.min(y, 2)}px` };
+  });
+  frame = flights.length ? requestAnimationFrame(animate) : 0;
+}
+
+async function launch(mode: Mode): Promise<void> {
+  const selected = album.value;
+  const run = mode === "sequential" ? runTrueSequential : runPipelined;
+  const result = await run({ album: selected });
+  if (disposed || selected !== album.value) return;
+  results.value[mode] = result;
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  flights.push({
+    id: ++serial,
+    mode,
+    start: performance.now(),
+    duration: 260 + latency.value * 3,
+    trips: result.roundTrips,
+  });
+  if (!frame) frame = requestAnimationFrame(animate);
+}
+
+function runBoth(): void {
+  for (const mode of modes) void launch(mode);
+}
+
+onMounted(runBoth);
+watch([album, latency], runBoth);
+onUnmounted(() => {
+  disposed = true;
+  cancelAnimationFrame(frame);
 });
 </script>
 
 <template>
-  <div class="demo-panel">
-    <div class="demo-toolbar">
-      <button type="button" class="btn-primary" :disabled="running" @click="runRace">
-        {{ running ? "Running live RPC..." : "Run live RPC race" }}
-      </button>
-      <label class="latency-control">
-        <span>Simulated RTT: <strong>{{ latencyMs }} ms</strong></span>
-        <input v-model.number="latencyMs" type="range" min="10" max="200" step="10">
-      </label>
-    </div>
-
-    <div class="lanes">
-      <div class="lane">
-        <div class="lane-head">
-          <span class="lane-title">Sequential RPC</span>
-          <span class="badge-muted">{{ seqResult ? `${seqResult.roundTrips} RTT · ${seqResult.roundTrips * latencyMs} ms` : "3 RTT" }}</span>
+  <section class="lab">
+    <p class="label">01 / Promise pipelining</p>
+    <h2>{{ trips('sequential') }} round trips <em>vs 1</em></h2>
+    <p>Fetch a photo from an album. Sequential RPC waits for each reply. Cap'n Proto sends all three requests together.</p>
+    <div class="console">
+      <div class="toolbar">
+        <button class="primary" type="button" @click="runBoth"><span class="play"></span>Run both</button>
+        <div class="presets" role="group" aria-label="Simulated round-trip time">
+          <button v-for="[ms, name] in presets" :key="ms" type="button" :aria-pressed="latency === ms" @click="latency = ms">
+            {{ ms }} ms <span>{{ name }}</span>
+          </button>
         </div>
-        <div class="track">
-          <div class="bar bar-seq" :style="{ width: `${(seqStep / 3) * 100}%` }" />
-        </div>
-        <ol class="frame-list">
-          <li :data-done="seqStep >= 1 ? 'true' : undefined">RTT 1: <code>Bootstrap</code> → wait for gallery</li>
-          <li :data-done="seqStep >= 2 ? 'true' : undefined">RTT 2: <code>openAlbum("tokyo-2026")</code> → wait for album</li>
-          <li :data-done="seqStep >= 3 ? 'true' : undefined">RTT 3: <code>readPhoto("sunset.avif")</code> → <code>{{ seqResult?.photoText ?? "..." }}</code></li>
-        </ol>
+        <label class="scenario">
+          <span>Scenario</span>
+          <select v-model="album">
+            <option value="tokyo-2026">tokyo-2026 / sunset.avif</option>
+            <option value="forbidden">forbidden / access denied</option>
+          </select>
+        </label>
       </div>
-
-      <div class="lane lane-pipe">
-        <div class="lane-head">
-          <span class="lane-title">Promise Pipelining</span>
-          <span class="badge-ok">{{ pipeResult ? `${pipeResult.roundTrips} RTT · ${pipeResult.roundTrips * latencyMs} ms` : "1 RTT" }}</span>
+      <div v-for="mode in modes" :key="mode" class="lane" :class="mode">
+        <button type="button" class="launch" :aria-label="mode === 'sequential' ? 'Run sequential RPC' : 'Run promise pipelining'" @click="launch(mode)">
+          <span class="play"></span>{{ mode === "sequential" ? "Sequential RPC" : "Promise pipelining" }}
+        </button>
+        <div class="diagram" :class="{ denied: results[mode]?.errorText }">
+          <div v-if="mode === 'sequential'" class="relay">
+            <div v-for="(step, i) in steps" :key="step" :style="{ top: i * 20 + 'px' }">
+              <span>{{ i + 1 }}. {{ step }}</span>
+              <b v-if="i < 2" aria-hidden="true">{{ i === 1 && results[mode]?.errorText ? '×' : '⇄' }}</b>
+            </div>
+          </div>
+          <div v-else class="conduit">
+            <span>Bootstrap</span> + <span>openAlbum</span> + <span>readPhoto</span>
+          </div>
+          <div class="flow" aria-hidden="true">
+            <i v-for="pulse in pulses.filter(p => p.mode === mode)" :key="pulse.id" :style="{ left: pulse.left, top: pulse.top }"></i>
+          </div>
         </div>
-        <div class="track">
-          <div class="bar bar-pipe" :style="{ width: `${pipeStep * 100}%` }" />
+        <div class="time">
+          <strong>{{ trips(mode) * latency }} ms</strong>
+          {{ trips(mode) }} RTT
         </div>
-        <ol class="frame-list">
-          <li :data-done="pipeStep >= 1 ? 'true' : undefined">
-            RTT 1 burst: <code>Bootstrap</code> + <code>openAlbum()</code> + <code>album.pipeline(0).call(readPhoto)</code> → <code>{{ pipeResult?.photoText ?? "..." }}</code>
-          </li>
-        </ol>
+        <div class="stats">
+          <span>{{ results[mode]?.frames.length ?? "–" }} frames</span>
+          <span>{{ results[mode]?.totalUnpackedBytes ?? "–" }} B unpacked</span>
+          <span>{{ results[mode]?.totalPackedBytes ?? "–" }} B packed</span>
+        </div>
+        <code class="result" :class="{ error: results[mode]?.errorText }" aria-live="polite">{{ results[mode]?.errorText ?? results[mode]?.photoText ?? "Reading photo…" }}</code>
       </div>
     </div>
-
-    <div v-if="pipeResult" class="wire-summary">
-      <span>Live wire frames: <strong>{{ pipeResult.frames.length }}</strong></span>
-      <span>Unpacked: <strong>{{ pipeResult.totalUnpackedBytes }} B</strong></span>
-      <span>Packed: <strong>{{ pipeResult.totalPackedBytes }} B</strong> ({{ Math.round((1 - pipeResult.totalPackedBytes / pipeResult.totalUnpackedBytes) * 100) }}% smaller)</span>
-    </div>
-  </div>
+    <p class="note">RTT is simulated network latency. The animation slows each trip so you can follow the calls.</p>
+  </section>
 </template>
