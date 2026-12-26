@@ -10,6 +10,13 @@ export default defineSite({
   head: (page) => [{ tag: "meta", attrs: { name: "description", content: page.description ?? "" } }],
   enhance: () => {
     if (typeof document === "undefined") return;
-    copyCodeOnClick({ button: ".copy-code", code: (button) => button.parentElement?.querySelector("pre code") });
+    copyCodeOnClick({
+      button: "button.install, button.copy-code",
+      code: (button) => button.querySelector("code") ?? button.parentElement?.querySelector("code"),
+      copied: (button, isCopied) => {
+        const label = button.querySelector("span");
+        if (label) label.textContent = isCopied ? "Copied" : button.classList.contains("install") ? "" : "Copy";
+      },
+    });
   },
 });

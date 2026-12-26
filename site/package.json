@@ -3,15 +3,16 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@vaporpress/cloudflare": "0.7.0",
+    "@vaporpress/cloudflare": "0.8.0",
     "capnp-typescript": "workspace:*",
-    "vaporpress": "0.7.0",
+    "vaporpress": "0.8.0",
     "vite": "8.4.6",
     "vue": "3.6.0-rc.20"
   },
   "devDependencies": {
-    "@fontsource/anton": "5.3.1",
+    "@fontsource-variable/inter": "6.0.0",
     "@fontsource/jetbrains-mono": "5.3.1",
+    "@fontsource/space-grotesk": "6.0.0",
     "@hebilicious/cssforge": "0.13.0",
     "@hebilicious/cssforge-unplugin": "0.1.6",
     "@types/node": "26.6.12",

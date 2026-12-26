@@ -47,5 +47,5 @@ export function highlight(code: string, lang: string, meta?: string): string {
     }
     return `<span class="line">${html}</span>`;
   });
-  return `<div class="code-wrap"><button class="copy-code" type="button" aria-label="Copy code">Copy</button><pre><code class="language-${escapeHtml(lang || "text")}">${lines.join("\n")}</code></pre></div>`;
+  return `<div class="code-wrap"><button class="copy-code" type="button" aria-label="Copy code"><span aria-live="polite">Copy</span></button><pre><code class="language-${escapeHtml(lang || "text")}">${lines.join("\n")}</code></pre></div>`;
 }
