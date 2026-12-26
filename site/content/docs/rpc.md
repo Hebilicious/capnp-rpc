@@ -23,7 +23,7 @@ description: "Two-party promise pipelining, streaming, Level 2 persistence, Leve
 `openRpcStream(target, { maxInFlight })` bounds in-flight `-> stream` calls so fast producers cannot overwhelm a slow receiver:
 
 ```ts
-import { ObjectSize, initStructAtPtr, openRpcStream } from "capnp-typescript/rpc";
+import { ObjectSize, initStructAtPtr, openRpcStream } from "capnp-typescript";
 
 const stream = openRpcStream(uploader, { maxInFlight: 8 });
 for (const chunk of chunks) {
@@ -31,7 +31,7 @@ for (const chunk of chunks) {
     initStructAtPtr(root, new ObjectSize(0, 1)).setData(0, chunk);
   });
 }
-await stream.waitAll();
+await stream.flush();
 ```
 
 ## Level 2: Persistent capabilities

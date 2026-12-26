@@ -15,19 +15,19 @@ Initialize a `Message`, allocate its root `Struct` with `ObjectSize.fromWords(da
 import { Message, ObjectSize } from "capnp-typescript/wire";
 
 const msg = new Message();
-const root = msg.initRoot(ObjectSize.fromWords(2, 2));
+const root = msg.initRootStruct(ObjectSize.fromWords(2, 2));
 root.setUint64(0, 42n);
 root.setFloat64(8, 3.14159);
 root.setText(0, "capnp-typescript");
 
-const tags = root.initTextList(1, 2);
+const tags = root.getPointer(1).initTextList(2);
 tags.set(0, "wire");
 tags.set(1, "zero-copy");
 
 const bytes = msg.toBytes();
 const decoded = Message.fromBytes(bytes);
 const view = decoded.getRootStruct();
-console.log(view.getUint64(0), view.getText(0), view.getTextList(1).get(0));
+console.log(view.getUint64(0), view.getText(0), view.getPointer(1).getTextList().get(0));
 ```
 
 ### Supported wire types
@@ -62,7 +62,7 @@ const packed = packCapnpFrame(frame);
 const unpacked = unpackCapnpFrame(packed);
 const parsed = decodeCapnpMessage(unpacked);
 
-const stream = new PackedStreamFrameDecoder({ maxMessageBytes: 1_048_576 });
+const stream = new PackedStreamFrameDecoder(1_048_576);
 const messages = stream.push(packed);
 ```
 

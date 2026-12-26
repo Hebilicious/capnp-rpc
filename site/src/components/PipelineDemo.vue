@@ -58,12 +58,24 @@ async function launch(mode: Mode): Promise<void> {
   if (!frame) frame = requestAnimationFrame(animate);
 }
 
+function clearFlights(): void {
+  flights = [];
+  pulses.value = [];
+  if (frame) {
+    cancelAnimationFrame(frame);
+    frame = 0;
+  }
+}
+
 function runBoth(): void {
   for (const mode of modes) void launch(mode);
 }
 
 onMounted(runBoth);
-watch([album, latency], runBoth);
+watch([album, latency], () => {
+  clearFlights();
+  runBoth();
+});
 onUnmounted(() => {
   disposed = true;
   cancelAnimationFrame(frame);

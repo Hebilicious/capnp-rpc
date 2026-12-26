@@ -46,8 +46,9 @@ function segmentBomb(): void {
 }
 
 function truncate(): void {
-  bytes.value = original.value.slice(0, -5);
-  selected.value = Math.max(0, bytes.value.length - 1);
+  if (bytes.value.length <= 8) return;
+  bytes.value = bytes.value.slice(0, Math.max(8, bytes.value.length - 5));
+  selected.value = Math.min(selected.value, bytes.value.length - 1);
 }
 
 onMounted(capture);
