@@ -32,7 +32,7 @@ watch(() => page.value.path, () => { expanded.value = false; });
       <div id="doc-menu">
         <a v-for="(doc, index) in docs" :key="doc.path" :href="doc.path"
           :aria-current="page.path === doc.path ? 'page' : undefined" @click="expanded = false">
-          <span>0{{ index + 1 }}</span>{{ doc.shortTitle }}
+          <span>0{{ index + 1 }}</span>{{ doc.title }}
         </a>
       </div>
     </nav>

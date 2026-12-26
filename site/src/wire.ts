@@ -16,11 +16,6 @@ import { readRpcMessage } from "capnp-typescript/rpc-schema";
 const IFACE_GALLERY = 0x90a1b2c3d4e50001n;
 const IFACE_ALBUM = 0x90a1b2c3d4e50002n;
 
-export interface PipelineRunOptions {
-  readonly album?: string;
-  readonly photo?: string;
-}
-
 export interface WireFrameRecord {
   readonly direction: "c->s" | "s->c";
   readonly kind: string;
@@ -50,7 +45,6 @@ export type WireByteRegion = "segment-table" | "root-pointer" | "rpc-body" | "te
 
 export interface WireByteAnnotation {
   readonly index: number;
-  readonly hex: string;
   readonly region: WireByteRegion;
   readonly label: string;
 }
@@ -200,9 +194,8 @@ function summarizeFrames(
   };
 }
 
-export async function runPipelined(options: PipelineRunOptions = {}): Promise<PipelineRunResult> {
-  const albumName = options.album ?? "tokyo-2026";
-  const photoName = options.photo ?? "sunset.avif";
+export async function runPipelined(albumName = "tokyo-2026"): Promise<PipelineRunResult> {
+  const photoName = "sunset.avif";
   const pair = createRecordedTransportPair();
   const server = new RpcConnection(pair.server, { bootstrap: createGalleryBootstrap() });
   const client = new RpcConnection(pair.client);
@@ -249,9 +242,8 @@ export async function runPipelined(options: PipelineRunOptions = {}): Promise<Pi
   }
 }
 
-export async function runTrueSequential(options: PipelineRunOptions = {}): Promise<PipelineRunResult> {
-  const albumName = options.album ?? "tokyo-2026";
-  const photoName = options.photo ?? "sunset.avif";
+export async function runTrueSequential(albumName = "tokyo-2026"): Promise<PipelineRunResult> {
+  const photoName = "sunset.avif";
   const pair = createRecordedTransportPair();
   const server = new RpcConnection(pair.server, { bootstrap: createGalleryBootstrap() });
   const client = new RpcConnection(pair.client);
@@ -295,7 +287,7 @@ export async function runTrueSequential(options: PipelineRunOptions = {}): Promi
 }
 
 export async function captureOpenAlbumFrame(album = "tokyo-2026"): Promise<Uint8Array> {
-  const res = await runPipelined({ album });
+  const res = await runPipelined(album);
   const callFrame = res.frames.find((f) => f.direction === "c->s" && f.kind.startsWith("Call(q=2"));
   if (callFrame === undefined) throw new Error("Failed to capture Call frame.");
   return callFrame.raw;
@@ -324,40 +316,29 @@ export function annotateCapnpFrame(bytes: Uint8Array, packed: boolean, textHint 
   if (packed) {
     const out: WireByteAnnotation[] = [];
     let i = 0;
+    const push = (region: WireByteRegion, label: string) => {
+      out.push({ index: i, region, label });
+      i += 1;
+    };
     while (i < bytes.byteLength) {
       const tag = bytes[i] ?? 0;
-      out.push({
-        index: i,
-        hex: tag.toString(16).padStart(2, "0"),
-        region: "packed-tag",
-        label: tag === 0x00 ? "Zero-word run tag" : tag === 0xff ? "Literal-word run tag" : "Packed word bitmask tag",
-      });
-      i += 1;
+      push(
+        "packed-tag",
+        tag === 0x00 ? "Zero-word run tag" : tag === 0xff ? "Literal-word run tag" : "Packed word bitmask tag",
+      );
       if (tag === 0x00) {
         if (i < bytes.byteLength) {
-          const count = bytes[i] ?? 0;
-          out.push({
-            index: i,
-            hex: count.toString(16).padStart(2, "0"),
-            region: "packed-data",
-            label: `Zero-word run count (+${count} words)`,
-          });
-          i += 1;
+          push("packed-data", `Zero-word run count (+${bytes[i] ?? 0} words)`);
         }
       } else if (tag === 0xff) {
         for (let k = 0; k < 8 && i < bytes.byteLength; k++) {
-          const b = bytes[i] ?? 0;
-          out.push({ index: i, hex: b.toString(16).padStart(2, "0"), region: "packed-data", label: "Literal word byte" });
-          i += 1;
+          push("packed-data", "Literal word byte");
         }
         if (i < bytes.byteLength) {
           const runCount = bytes[i] ?? 0;
-          out.push({ index: i, hex: runCount.toString(16).padStart(2, "0"), region: "packed-tag", label: `Literal run length (${runCount} words)` });
-          i += 1;
+          push("packed-tag", `Literal run length (${runCount} words)`);
           for (let k = 0; k < runCount * 8 && i < bytes.byteLength; k++) {
-            const b = bytes[i] ?? 0;
-            out.push({ index: i, hex: b.toString(16).padStart(2, "0"), region: "packed-data", label: "Literal run payload" });
-            i += 1;
+            push("packed-data", "Literal run payload");
           }
         }
       } else {
@@ -366,9 +347,7 @@ export function annotateCapnpFrame(bytes: Uint8Array, packed: boolean, textHint 
           if ((tag & (1 << bit)) !== 0) ones += 1;
         }
         for (let k = 0; k < ones && i < bytes.byteLength; k++) {
-          const b = bytes[i] ?? 0;
-          out.push({ index: i, hex: b.toString(16).padStart(2, "0"), region: "packed-data", label: "Non-zero packed payload byte" });
-          i += 1;
+          push("packed-data", "Non-zero packed payload byte");
         }
       }
     }
@@ -377,11 +356,9 @@ export function annotateCapnpFrame(bytes: Uint8Array, packed: boolean, textHint 
 
   const textRange = findAsciiRange(bytes, textHint);
   return Array.from(bytes, (b, index) => {
-    const hex = b.toString(16).padStart(2, "0");
     if (index < 8) {
       return {
         index,
-        hex,
         region: "segment-table",
         label: index < 4 ? "Segment count - 1 (uint32 LE)" : "Segment 0 word count (uint32 LE)",
       };
@@ -389,7 +366,6 @@ export function annotateCapnpFrame(bytes: Uint8Array, packed: boolean, textHint 
     if (index < 16) {
       return {
         index,
-        hex,
         region: "root-pointer",
         label: "Root RPC Message struct pointer",
       };
@@ -398,14 +374,12 @@ export function annotateCapnpFrame(bytes: Uint8Array, packed: boolean, textHint 
       const ch = b === 0 ? "\\0" : String.fromCharCode(b);
       return {
         index,
-        hex,
         region: "text-payload",
         label: `Inline UTF-8 argument byte ('${ch}')`,
       };
     }
     return {
       index,
-      hex,
       region: "rpc-body",
       label: "RPC Call struct & params words",
     };

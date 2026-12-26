@@ -44,7 +44,7 @@ function animate(now: number): void {
 async function launch(mode: Mode): Promise<void> {
   const selected = album.value;
   const run = mode === "sequential" ? runTrueSequential : runPipelined;
-  const result = await run({ album: selected });
+  const result = await run(selected);
   if (disposed || selected !== album.value) return;
   results.value[mode] = result;
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;

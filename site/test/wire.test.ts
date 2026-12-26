@@ -24,8 +24,8 @@ test("live capnp-typescript comparison proves 3 round trips sequential vs 1 roun
 });
 
 test("live capnp-typescript propagates forbidden album error in 1 RTT when pipelined vs 2 RTT sequential", async () => {
-  const seq = await runTrueSequential({ album: "forbidden" });
-  const pipe = await runPipelined({ album: "forbidden" });
+  const seq = await runTrueSequential("forbidden");
+  const pipe = await runPipelined("forbidden");
 
   assert.equal(seq.roundTrips, 2);
   assert.equal(pipe.roundTrips, 1);

@@ -16,8 +16,8 @@ const next = computed(() => docs[index.value + 1]);
       <a :href="repository + '/issues/new'">Report issue ↗</a>
     </div>
     <nav aria-label="Page navigation">
-      <a v-if="previous" :href="previous.path"><span>← Previous</span> {{ previous.shortTitle }}</a>
-      <a v-if="next" class="next" :href="next.path"><span>Next →</span> {{ next.shortTitle }}</a>
+      <a v-if="previous" :href="previous.path"><span>← Previous</span> {{ previous.title }}</a>
+      <a v-if="next" class="next" :href="next.path"><span>Next →</span> {{ next.title }}</a>
     </nav>
   </footer>
 </template>
